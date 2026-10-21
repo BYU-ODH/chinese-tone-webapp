@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142b45">
+  <title>How the Chinese Tone Trainer apps work</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172b42;
+      --muted: #53677d;
+      --line: #d9e3ed;
+      --paper: #ffffff;
+      --wash: #f2f6fa;
+      --blue: #1e5b8e;
+      --blue-soft: #e8f2fb;
+      --teal: #11766e;
+      --teal-soft: #e7f5f2;
+      --amber: #8a5b12;
+      --amber-soft: #fff5df;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--wash);
+      color: var(--ink);
+      font: 16px/1.62 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    a { color: var(--blue); }
+    a:hover { text-decoration-thickness: 2px; }
+    .hero {
+      padding: 3rem 1.25rem 2.5rem;
+      color: #f7fbff;
+      background: linear-gradient(125deg, #142b45, #1e5478);
+    }
+    .hero-inner, main, footer { width: min(100% - 2rem, 1040px); margin-inline: auto; }
+    .eyebrow {
+      margin: 0 0 .5rem;
+      color: #b8d8ee;
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1 { max-width: 780px; margin: 0; font-size: clamp(2rem, 5vw, 3.25rem); line-height: 1.1; }
+    .hero p:last-child { max-width: 760px; margin: 1rem 0 0; color: #e0edf7; font-size: 1.08rem; }
+    main { padding-block: 1.75rem 3rem; }
+    section {
+      margin: 0 0 1.25rem;
+      padding: clamp(1.1rem, 3vw, 1.75rem);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--paper);
+      box-shadow: 0 5px 18px rgb(23 43 66 / 4%);
+    }
+    h2 { margin: 0 0 .8rem; font-size: 1.45rem; line-height: 1.25; }
+    h3 { margin: 0 0 .45rem; font-size: 1.04rem; line-height: 1.35; }
+    p { margin: .45rem 0 .8rem; }
+    p:last-child { margin-bottom: 0; }
+    .lede { max-width: 850px; color: var(--muted); }
+    .app-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; margin-top: 1rem; }
+    .app-card {
+      min-width: 0;
+      padding: 1rem;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fbfdff;
+    }
+    .app-card p { margin: .35rem 0 0; color: var(--muted); font-size: .94rem; }
+    .tag {
+      display: inline-block;
+      margin-bottom: .55rem;
+      padding: .14rem .52rem;
+      border-radius: 999px;
+      color: var(--blue);
+      background: var(--blue-soft);
+      font-size: .75rem;
+      font-weight: 750;
+      letter-spacing: .02em;
+    }
+    .tag.research { color: var(--amber); background: var(--amber-soft); }
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: .6rem;
+      margin: 1.15rem 0 1rem;
+      padding: 0;
+      list-style: none;
+      counter-reset: flow;
+    }
+    .flow li {
+      position: relative;
+      min-height: 135px;
+      padding: .85rem .8rem;
+      border: 1px solid #cbdceb;
+      border-radius: 12px;
+      background: #f7fbff;
+      counter-increment: flow;
+    }
+    .flow li::before {
+      display: grid;
+      width: 1.7rem;
+      height: 1.7rem;
+      margin-bottom: .5rem;
+      place-items: center;
+      border-radius: 50%;
+      color: #fff;
+      background: var(--blue);
+      content: counter(flow);
+      font-size: .82rem;
+      font-weight: 800;
+    }
+    .flow li:not(:last-child)::after {
+      position: absolute;
+      z-index: 1;
+      top: 1.3rem;
+      right: -.57rem;
+      width: .55rem;
+      color: var(--blue);
+      content: "›";
+      font-size: 1.5rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .flow strong { display: block; margin-bottom: .2rem; }
+    .flow span { display: block; color: var(--muted); font-size: .88rem; line-height: 1.45; }
+    .note {
+      padding: .85rem 1rem;
+      border-left: 4px solid var(--teal);
+      border-radius: 0 9px 9px 0;
+      background: var(--teal-soft);
+    }
+    .note p { margin: 0; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .subcard { padding: 1rem; border: 1px solid var(--line); border-radius: 12px; }
+    .subcard ul { margin: .5rem 0 0; padding-left: 1.2rem; }
+    .subcard li { margin: .35rem 0; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: .7rem .65rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: #334e68; background: #f6f9fc; font-size: .9rem; }
+    td { font-size: .94rem; }
+    tr:last-child td { border-bottom: 0; }
+    code { padding: .08rem .3rem; border-radius: 4px; background: #eef3f8; font-size: .9em; }
+    .status-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; margin-top: .9rem; }
+    .status { padding: .75rem .85rem; border-radius: 10px; background: #f6f9fc; }
+    .status strong { display: block; }
+    .status span { color: var(--muted); font-size: .91rem; }
+    .caution { margin-top: 1rem; padding: .85rem 1rem; border: 1px solid #f0d69c; border-radius: 10px; background: var(--amber-soft); }
+    .caution strong { color: var(--amber); }
+    footer { padding: 0 0 2rem; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 800px) {
+      .app-grid { grid-template-columns: 1fr; }
+      .flow { grid-template-columns: 1fr; }
+      .flow li { min-height: 0; padding-left: 3.15rem; }
+      .flow li::before { position: absolute; top: .75rem; left: .8rem; }
+      .flow li:not(:last-child)::after { top: auto; right: auto; bottom: -.75rem; left: 1.45rem; content: "⌄"; }
+      .two-col { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 520px) {
+      .hero { padding-top: 2.2rem; }
+      .hero-inner, main, footer { width: min(100% - 1.1rem, 1040px); }
+      section { border-radius: 12px; }
+      .status-list { grid-template-columns: 1fr; }
+      th, td { padding: .55rem .45rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <p class="eyebrow">Team guide · docs/</p>
+      <h1>How the tone trainer apps work</h1>
+      <p>A technically detailed, plain-language map of how the browser measures a recording, normalizes pitch for each speaker, decides a mark, and explains it to the learner.</p>
+    </div>
+  </header>
+
+  <main>
+    <section aria-labelledby="map-title">
+      <h2 id="map-title">The apps at a glance</h2>
+      <p class="lede">The documentation site has two practice experiences that share one audio-analysis foundation, plus a research page for comparing microphone settings.</p>
+      <div class="app-grid">
+        <article class="app-card">
+          <span class="tag">Practice</span>
+          <h3><a href="./single-word/">Single-word trainer</a></h3>
+          <p>The learner chooses a Chinese word, holds the record button while saying it, and sees how its pitch movement compares with the target.</p>
+        </article>
+        <article class="app-card">
+          <span class="tag">Practice + integration</span>
+          <h3><a href="./multi-syllable/">Phrase trainer</a></h3>
+          <p>The learner says a whole phrase in one go. The app estimates each syllable, accounts for tone changes in connected speech, and reports each result.</p>
+        </article>
+        <article class="app-card">
+          <span class="tag research">Research tool</span>
+          <h3><a href="./single-word/audio-ab-test.html">Microphone settings comparison</a></h3>
+          <p>The same spoken attempt is captured through two microphone-processing settings so a team can compare their effects and export the trial results.</p>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="flow-title">
+      <h2 id="flow-title">What happens during a practice attempt</h2>
+      <p class="lede">Both practice apps follow this shared path. The phrase app adds syllable-boundary detection and phrase-specific tone rules.</p>
+      <ol class="flow">
+        <li><strong>Prepare prompt and references</strong><span>The prompt supplies its tone sequence. The scorer loads precomputed tone contours and a separate tone-identity model.</span></li>
+        <li><strong>Set a voice baseline</strong><span>At first use, the learner says mā, má, mǎ, mà. Those attempts seed a personal pitch-range estimate; they are not graded.</span></li>
+        <li><strong>Capture and measure</strong><span>The original WAV is kept for replay. Noise reduction is applied to a copy, then Praat measures pitch, loudness, voice periodicity, and duration.</span></li>
+        <li><strong>Normalize and fit</strong><span>Pitch is converted to semitones relative to the speaker’s estimated register. A smooth four-value contour is fitted to each scored vowel.</span></li>
+        <li><strong>Match and explain</strong><span>A contour-distance score sets the main mark. A tone-identity check helps identify tone confusions; the app then shows a matching contour and coaching tip.</span></li>
+      </ol>
+      <div class="note">
+        <p><strong>Scoring order matters:</strong> feature extraction and the contour match use the speaker reference as it stood before the current recording is added. After the measurements and main match are captured, reliable pitch frames from the take are added for future attempts. The current feedback uses those saved measurements and match, so this recording cannot move its own target while being judged.</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="measure-title">
+      <h2 id="measure-title">From microphone signal to tone measurements</h2>
+      <p>Praat runs in a browser worker. It analyzes the denoised copy when noise reduction is available and returns three time-aligned measurements: fundamental frequency (F0, the pitch estimate), intensity (loudness), and harmonicity (how periodic or voice-like the sound is). The pitch tracker reports an F0 value every 5 milliseconds, within a configured range of 75–600 Hz. Denoising failure falls back to the original recording; it does not block scoring.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Derived value</th><th scope="col">How the app derives it</th><th scope="col">How it is used</th></tr></thead>
+          <tbody>
+            <tr><td>Voiced frames and duration</td><td>Count the original, non-missing F0 frames in the prompt or syllable span; retain their time extent.</td><td>Rejects a recording if it has fewer than 8 voiced frames or less than 0.10 seconds of voiced duration. A whole recording shorter than 0.15 seconds is rejected earlier.</td></tr>
+            <tr><td>HNR mean</td><td>Praat’s harmonic-to-noise ratio (HNR), in decibels, averaged over the recording.</td><td>When Praat returns an HNR value, a mean below 3 dB marks the speech too noisy or unclear to score. Its -99 “unavailable” sentinel disables this gate. In a phrase this is currently a whole-recording value, shared by its syllables.</td></tr>
+            <tr><td>Vowel-core F0</td><td>Within each span, locate the loudest contiguous vowel region; use intensity and HNR to trim weak or aperiodic edges. Bridge F0 gaps up to 0.10 seconds, then smooth normalized core pitch over 3 frames before fitting.</td><td>Reduces consonant, silence, and tracker-jitter effects while retaining the vowel’s tone-bearing pitch movement.</td></tr>
+            <tr><td>c0, c1, c2, c3</td><td>Fit an order-3 Legendre polynomial to the normalized F0 values across the vowel core. The current curvature penalty is 0.</td><td>Compact contour description: c0 is average height, c1 mainly tracks rise/fall, c2 tracks broad curvature (such as a dip), and c3 captures an additional S-shaped bend.</td></tr>
+            <tr><td>Onset, offset, reference frames</td><td>Onset and offset are the mean normalized pitch in the first and last 15% of the vowel core. Separate reliable F0 frames are retained for updating the speaker reference.</td><td>Onset/offset help the tone-identity classifier. Filtered reference frames update the speaker’s register estimate after scoring.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The app refuses a weak signal rather than assigning a misleading tone. Its current reliability gates use the original voiced-frame count, voiced duration, and whole-recording HNR; they do not yet calculate a separate HNR gate for each phrase syllable.</p>
+    </section>
+
+    <section aria-labelledby="normalization-title">
+      <h2 id="normalization-title">Speaker normalization: what the baseline is and when it changes</h2>
+      <p>Pitch is logarithmic, so the app represents a pitch against a reference as a semitone difference:</p>
+      <p class="note"><code>semitones = 12 × log₂(F0 ÷ reference F0)</code></p>
+      <p>A one-semitone difference is the same musical pitch interval regardless of whether the speaker’s voice is generally high or low. The reference is maintained separately for each trainer instance or speaker normalizer.</p>
+      <ul>
+        <li><strong>How the reference is stored:</strong> reliable F0 samples are accumulated in an 85-bin histogram over 60–700 Hz, roughly half a semitone per bin. No more than 30 sampled frames from one utterance are added, so a long recording cannot dominate. The histogram count is halved after it exceeds 600, allowing gradual adaptation.</li>
+        <li><strong>Which frames are allowed in:</strong> the first and last 15% are excluded; quiet frames more than 10 dB below the voiced peak are dropped; F0 values more than 9 semitones from the remaining median are excluded as likely tracking errors.</li>
+        <li><strong>How the reference is calculated:</strong> once trusted, the reference is the log-frequency midpoint between the speaker’s 10th and 90th F0 percentiles (the geometric midpoint in Hz). Before that, it is the median in log-frequency of accumulated frames; before any frames exist, each utterance uses its own median as a fallback.</li>
+      </ul>
+      <div class="two-col">
+        <article class="subcard">
+          <h3>Passive trust gate</h3>
+          <p>The reference becomes trusted after at least 4 contributing utterances, at least 2 distinct practiced tones, and an observed P90–P10 pitch spread greater than 6 semitones. The spread and tone-diversity checks help avoid treating practice on one tone as the speaker’s full range.</p>
+        </article>
+        <article class="subcard">
+          <h3>Explicit calibration</h3>
+          <p>The four mā/má/mǎ/mà prompts provide one sample for each tone. They are not checked for correctness; a clear voiced take advances calibration. If the range is still too narrow, the app may repeat one prompt once. Completing the pass lowers the spread threshold to greater than 3 semitones, while the four-utterance and tone-diversity requirements still apply.</p>
+        </article>
+      </div>
+      <div class="caution"><strong>Evaluation caveat:</strong> the 3-semitone threshold after explicit calibration is marked in code as not yet validated on a dedicated set of real calibration recordings. A completed pass and a trusted register are related but not identical: a speaker whose four examples span too little pitch can still remain untrusted.</div>
+      <p>When the reference is untrusted, absolute height is temporarily unreliable. The contour matcher is allowed an unbounded vertical shift and therefore judges shape more than register. Once trusted, the shift is bounded. A scoreable attempt contributes after feature extraction and the main contour match; the feedback step then uses those saved values.</p>
+      <p><strong>What contributes to the baseline:</strong> the normalizer filters for reliable pitch, not for a “good” score. A voiced attempt can therefore update the baseline even if its tone was marked close or bad. The single-word app tags its frames with the prompted tone; the phrase app tags frames with the matched tone when available, otherwise the expected surface tone. Calibration also adds any voiced response under the prompted tone without checking whether the learner produced it accurately.</p>
+    </section>
+
+    <section aria-labelledby="match-title">
+      <h2 id="match-title">How the practice mark is calculated</h2>
+      <p>The primary practice mark comes from <code>tone-match.js</code>, which also supplies the reference curve and band drawn on the chart. It samples the learner’s fitted curve and each accepted reference at 41 evenly spaced points across normalized syllable time. For each reference it finds the vertical alignment shift, then calculates the root-mean-square (RMS) pitch difference across those points, in semitones. The reference with the smallest RMS is the closest match.</p>
+      <p>The difference is also split into <strong>height offset</strong> (the line sits generally above or below the target) and <strong>shape RMS</strong> (the remaining difference in contour shape). This lets the feedback distinguish a familiar shape at the wrong height from a genuinely different rise, dip, or fall.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Target tone</th><th scope="col">Good: RMS at or below</th><th scope="col">Close: RMS at or below</th><th scope="col">Accepted reference shapes in the shipped table</th></tr></thead>
+          <tbody>
+            <tr><td>T1</td><td>2.15 semitones</td><td>3.87 semitones</td><td>1</td></tr>
+            <tr><td>T2</td><td>1.89 semitones</td><td>3.40 semitones</td><td>1</td></tr>
+            <tr><td>T3</td><td>1.70 semitones</td><td>3.06 semitones</td><td>2: full dip and half-third</td></tr>
+            <tr><td>T4</td><td>3.33 semitones</td><td>5.99 semitones</td><td>1</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>At or below the good threshold the mark is <em>good</em>; above that and through the close threshold it is <em>close</em>; above the close threshold it is <em>bad</em>. Staying entirely within the inner shaded band guarantees a good mark. Because the decision uses average RMS, a curve can leave the band briefly and still score good; the band is a sufficient guide, not a rule that every point must remain inside.</p>
+      <div class="note">
+        <p><strong>How those references were chosen:</strong> the contour modes are precomputed from a 9,768-clip Tone Perfect corpus, with clips expressed in semitones relative to speaker register. The build script fits candidate tone shapes and checks them leave-one-speaker-out: fit on five speakers and evaluate on the sixth. Tolerance selection searches for the widest “good” band that stays within a 5% wrong-tone-acceptance budget, with a 1-semitone minimum band; the “close” band is 1.8 times the good band. That minimum is a product judgment, so if it exceeds the measured false-accept budget the tradeoff must be reported rather than hidden. The shipped references are embedded in <code>tone-match.js</code>; although startup still preloads <code>targets.json</code>, the current contour matcher gets its active reference shapes from the embedded mode table.</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="identity-title">
+      <h2 id="identity-title">The second model: which tone did the voice resemble?</h2>
+      <p><code>classifier.js</code> answers a different question from the main mark: “Which of T1–T4 does this contour resemble?” It derives four scores from 0 to 1 and returns the target-tone score, the highest-scoring tone, all four scores, and a short diagnostic. It looks at the contour coefficients, end height, voiced duration, and—only when register is trusted—absolute-height cues.</p>
+      <p>Its rule set looks for a level high T1, rising T2, low dipping or recovering T3, and falling T4. T3 can be a full dip or a long, low half-third. Duration is part of this identity check: a long falling contour is more likely to be a half-third than T4. The direct classifier calls a target “good” when its score is at least 0.72 and it is the top tone, “close” at 0.50 or higher, and “bad” below 0.50.</p>
+      <p><strong>These outputs have separate jobs.</strong> The contour matcher sets the learner-facing good/close/bad mark. The classifier helps decide whether a miss is really another tone—particularly for ambiguous T3 cases—and its target score guides phrase boundary search. The microphone A/B page uses the direct classifier verdict, so its percentages should not be interpreted as practice-trainer pass rates.</p>
+    </section>
+
+    <section aria-labelledby="feedback-title">
+      <h2 id="feedback-title">How a measurement becomes a learner-facing tip</h2>
+      <ul>
+        <li><strong>Good contour:</strong> show “Nice!” and the learner’s fitted curve against the accepted reference. No correction tip is needed.</li>
+        <li><strong>Another tone is a closer good match:</strong> show that tone as the likely confusion and give its core cue, such as “Tone 2 rises from low to high.” When T3 is involved, the tone-identity classifier must agree before the app calls it a tone error.</li>
+        <li><strong>Shape is good but pitch height misses:</strong> show “Right tone” (the internal verdict remains <code>close</code>) and say to move the line slightly higher or lower.</li>
+        <li><strong>Shape misses:</strong> compare the fitted coefficients with the selected reference, find the largest weighted difference among slope and bend terms, and give a direction such as “make the rise bigger” or “dip lower in the middle.”</li>
+        <li><strong>Signal or duration issue:</strong> no-voice, too-short, and low-HNR recordings are marked uncertain with a retry instruction. The app also derives <code>durationRatio = voicedFrameCount ÷ referenceModeDuration</code> and flags values outside 0.6–1.8. This ratio does not change the contour matcher’s verdict. The single-word UI shows a duration note; the phrase component includes the ratio and flag in its result payload but does not currently show a separate duration note in its summary.</li>
+      </ul>
+      <p>The optional corrected playback is generated only if requested. It uses the exact reference and shift selected for scoring, leaves already-good syllables as recorded, and re-synthesizes the learner’s own audio with pitch changed while retaining their words and timing.</p>
+    </section>
+
+    <section aria-labelledby="segmentation-title">
+      <h2 id="segmentation-title">How the phrase app finds and scores syllables</h2>
+      <p>The phrase prompt provides the expected number of syllables and each position’s surface tone—the tone the learner should say in context. The app smooths the intensity track over about 30 milliseconds and treats local loudness dips as candidate boundaries. A dynamic-programming search tests candidate syllable spans against the known tone sequence using the classifier’s target-tone scores, then chooses the partition with the best total score. This is a guided search: it uses the known prompt, not speech recognition.</p>
+      <p>If there are too few candidate dips, or the best partition gives any syllable too little clear voiced signal, the app falls back to an even split and warns the learner that the per-syllable marks are rough. A neutral-tone position contributes no tone score and is excluded from the phrase total; its exact boundary is consequently guided by the neighboring scored syllables.</p>
+      <p>After segmentation, the geometric matcher finds each syllable’s best shift against its accepted references. It takes the <strong>median</strong> of those free shifts as one robust utterance-wide shift, so one mistracked syllable does not control the phrase. With trusted register, that shared shift is capped at ±2 semitones, and each syllable can receive up to 1 additional semitone of local slack, without exceeding the overall cap. With untrusted register the shared shift is unbounded and the extra per-syllable slack is turned off; relative heights between syllables are still preserved because the phrase uses one shared shift, not a separate unlimited shift for every syllable.</p>
+      <p>On the current 1,027-clip double-syllable benchmark, this guided segmentation produced 67.3% per-syllable tone accuracy versus 54.1% for an even split. That is a tone-score proxy, not a direct measurement of millisecond boundary agreement; manual boundary review is still needed to measure segmentation itself.</p>
+    </section>
+
+    <section aria-labelledby="phrase-title">
+      <h2 id="phrase-title">What changes when tones meet in a phrase</h2>
+      <p>Chinese tones can change in connected speech. For example, in <em>你好</em> (“hello”), the first written/citation tone is represented as a rising tone in the phrase. The phrase app uses the phrase’s spoken, or “surface,” tones for its targets.</p>
+      <ul>
+        <li>Where more than one pronunciation is accepted, the app accepts either and shows the alternative.</li>
+        <li>Neutral syllables are displayed but left out of the score because the current tone model does not grade them.</li>
+        <li>The phrase summary counts only scored syllables and shows one useful coaching tip at a time.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="outputs-title">
+      <h2 id="outputs-title">Playback, files, and result handoffs</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Experience</th><th scope="col">What the learner or host gets</th><th scope="col">Where it goes</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Single-word trainer</td>
+              <td>On-screen feedback, replay of the original take, and optional WAV downloads of the original or pitch-corrected take.</td>
+              <td>No attempt log is sent by this page. A download happens only when the learner chooses it.</td>
+            </tr>
+            <tr>
+              <td>Phrase trainer</td>
+              <td>The same playback/download choices, plus an <code>attempt</code> event with the phrase, per-syllable marks, and scoring details. The event does not contain the audio recording.</td>
+              <td>The demo page displays the event as JSON. An embedding app can listen for the event and decide whether and where to store it; the component does not save it by itself.</td>
+            </tr>
+            <tr>
+              <td>Microphone settings comparison</td>
+              <td>A side-by-side OFF/ON result for each attempt, a running summary, and copy/download JSON controls.</td>
+              <td>Trial rows stay in the page while it is open. The team exports them manually; the page does not automatically upload them.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The phrase trainer’s <code>attempt</code> event carries the prompt and tone data, whether the utterance was voiced, the segmentation method, register-trust state, duration, and per-syllable values: four contour coefficients, RMS/height/shape deviations, applied shift, duration ratio, classifier’s four tone scores, best tone, diagnostic, and the phrase aggregate. It contains no waveform. The single-word trainer currently presents its verdict visually and offers audio downloads, but emits no equivalent attempt event. The corrected playback is made from the learner’s own take: it changes pitch to demonstrate a target while keeping the learner’s voice, words, and timing; it does not generate a native-speaker recording.</p>
+    </section>
+
+    <section aria-labelledby="research-title">
+      <h2 id="research-title">How to read the microphone comparison</h2>
+      <p>The comparison page opens two microphone streams, one with browser echo cancellation, noise suppression, and automatic gain control turned off and one with them turned on. Both capture the same button-held utterance, then each result is analyzed separately. This is intended to isolate the effect of those microphone settings.</p>
+      <div class="caution"><strong>Interpretation note:</strong> the comparison currently uses the direct tone classifier for its verdicts. The practice trainers use the calibrated contour-match flow for their learner-facing marks. Compare OFF with ON inside the research page; do not treat its “good” totals as the exact pass rate of the practice trainers.</div>
+    </section>
+
+    <section aria-labelledby="data-title">
+      <h2 id="data-title">Where processing happens</h2>
+      <p>The pages are static browser apps. Recording analysis and corrected playback run in the learner’s browser, and the current docs code contains no endpoint that uploads practice recordings or attempt results. Analysis and noise-reduction libraries are loaded from a public CDN, so the first use needs a network connection. Phrase results leave the component only as a browser event for the host page to handle.</p>
+    </section>
+
+    <section aria-labelledby="code-title">
+      <h2 id="code-title">Where the main logic lives</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">File</th><th scope="col">Role</th></tr></thead>
+          <tbody>
+            <tr><td><code>single-word/app.js</code></td><td>Starts the single-word experience and connects recording, scoring, feedback, and controls.</td></tr>
+            <tr><td><code>single-word/audio.js</code> and <code>praat-engine.js</code></td><td>Capture browser audio, then measure pitch, intensity, and voice quality for scoring.</td></tr>
+            <tr><td><code>single-word/features.js</code> and <code>calibration.js</code></td><td>Filter the pitch data, derive the tone features, maintain the speaker’s rolling range estimate, and sequence calibration.</td></tr>
+            <tr><td><code>single-word/tone-match.js</code>, <code>classifier.js</code>, and <code>feedback.js</code></td><td>Compare contours, estimate tone identity, and translate the difference into a coaching message.</td></tr>
+            <tr><td><code>single-word/utterance.js</code> and <code>segmentation.js</code></td><td>Split a phrase recording into syllables and coordinate per-syllable scoring.</td></tr>
+            <tr><td><code>multi-syllable/phrases.js</code> and <code>result.js</code></td><td>Define phrase pronunciations, accepted tone changes, neutral syllables, and the attempt result format.</td></tr>
+            <tr><td><code>multi-syllable/tone-phrase-trainer.js</code></td><td>Packages the phrase experience as an embeddable browser component.</td></tr>
+            <tr><td><code>single-word/audio-ab-test.js</code></td><td>Runs the microphone settings comparison and prepares its manual JSON export.</td></tr>
+            <tr><td><code>scripts/build-tone-modes.mjs</code> and <code>scripts/evaluate-native-acceptance.mjs</code></td><td>Build the embedded reference modes from corpus features and measure native correct-tone coverage against wrong-tone acceptance.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer><a href="./">← Back to the demos</a></footer>
+</body>
+</html>
