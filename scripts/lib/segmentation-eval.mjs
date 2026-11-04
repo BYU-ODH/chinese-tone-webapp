@@ -23,14 +23,14 @@ import { segmentSyllables } from '../../docs/single-word/segmentation.js';
 import { buildAnalysisScript, parseAnalysisOutput } from '../../docs/single-word/praat-analysis.js';
 import { DEFAULT_PRAAT_WASM, quiet } from './corpus-eval.mjs';
 import { buildManifest, applyStride } from './toneaudio-eval.mjs';
+import { readClip } from './analysis-cache.mjs';
 
 /** Analyze one clip's segmentation quality. Always returns a record (voiced:false on failure/skip). */
 export function analyzeSegmentationClip (praat, item) {
   const rec = { token: item.token, cat: item.cat, nSyl: item.nSyl, speaker: item.speaker, condition: item.condition };
   try {
-    const buf = readFileSync(item.path);
-    const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-    const sound = quiet(() => praat.readAudio(ab, '/tmp/clip.mp3'));
+    const { ab, name } = readClip(item.path);
+    const sound = quiet(() => praat.readAudio(ab, name));
     if (!sound) return { ...rec, voiced: false, reason: 'load-failed' };
 
     const analysis = parseAnalysisOutput(quiet(() => praat.run(buildAnalysisScript(sound.id))));

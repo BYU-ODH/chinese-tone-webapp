@@ -45,17 +45,48 @@ const MAXLEN = 6; // longest pinyin syllable (e.g. 'zhuang')
 /*
  * Cut a filename down to its bare pinyin+tone token.
  *   ba1-01.mp3 -> ba1        bei3jing1-04-faster-casual.mp3 -> bei3jing1
+ *   nv3-fast-03.m4a -> nv3   (rate tag before the take index)
  *   ni2(3)hao3.mp3 -> ni2hao3   (citation-tone annotation stripped)
+ *   dian4X2hua4-03-fast.m4a -> dian4hua4   (deliberate-error annotation
+ *                                            stripped — see parseMispronunciations)
  */
 export function parseToken (fname) {
-  let s = fname.replace(/\.mp3$/i, '').toLowerCase();
+  // NFC first: macOS hands back decomposed names (u + combining caron), which
+  // the ü→v rule would otherwise miss.
+  let s = stripAudioExt(fname).normalize('NFC').toLowerCase();
   s = s.replace(/[ǚǔǘǜü]/g, 'v');
   // Cut at the first separator-delimited 1-2 digit run (take index) and
   // everything after it (speech-rate / description tail).
-  const cut = s.search(/[-_ ]\d{1,2}(?=$|[-_ ])/);
+  const cut = s.search(/[-_ ]\d{1,2}(?=$|[-_ ])|[-_ ](slow|fast)/);
   let token = cut >= 0 ? s.slice(0, cut) : s;
   token = token.replace(/\(\d\)/g, ''); // "(3)" citation-tone annotations
+  token = token.replace(MISPRONOUNCED, '$1');
   return token;
+}
+
+export const AUDIO_EXT = /\.(mp3|m4a|wav)$/i;
+const stripAudioExt = fname => fname.replace(AUDIO_EXT, '');
+
+/*
+ * Deliberately wrong recordings (TongTong drop, 2026-11): "<asked>X<said>"
+ * after a syllable's tone digit, either case. dian4X2hua4 asked for dian4 and
+ * got dian2; 3X1 is a first tone where a third was asked for. Neutral tone is
+ * written 0 in that drop (mei0X2), so 0 is allowed on both sides.
+ */
+const MISPRONOUNCED = /([0-5])x[0-5]/g;
+
+/**
+ * Per tone digit in the filename (0 = neutral included): the tone asked for
+ * and the tone actually said. Equal everywhere unless the take is a
+ * deliberate error.
+ */
+export function parseMispronunciations (fname) {
+  let s = stripAudioExt(fname).normalize('NFC').toLowerCase().replace(/[ǚǔǘǜü]/g, 'v');
+  const cut = s.search(/[-_ ]\d{1,2}(?=$|[-_ ])|[-_ ](slow|fast)/);
+  if (cut >= 0) s = s.slice(0, cut);
+  s = s.replace(/\(\d\)/g, '');
+  return [...s.matchAll(/([0-5])(?:x([0-5]))?/g)]
+    .map(m => ({ asked: +m[1], said: m[2] !== undefined ? +m[2] : +m[1] }));
 }
 
 export function toneDigits (token) {
@@ -87,34 +118,55 @@ function speakerOf (root, path) {
   return top.replace(/\s+Recording$/i, '');
 }
 
+// Folder names arrive as "Noisy", "noisy", "quiet " — and some sections
+// (TongTong 6–8) have no condition folder at all.
 function conditionOf (path) {
   for (const seg of path.split('/')) {
-    if (/^noisy$/i.test(seg)) return 'Noisy';
-    if (/^quiet$/i.test(seg)) return 'Quiet';
+    if (/^noisy$/i.test(seg.trim())) return 'Noisy';
+    if (/^quiet$/i.test(seg.trim())) return 'Quiet';
   }
-  return null;
+  return 'Unlabeled';
 }
 
 function walk (dir, out = []) {
   for (const e of readdirSync(dir)) {
     const p = join(dir, e);
     if (statSync(p).isDirectory()) walk(p, out);
-    else if (e.toLowerCase().endsWith('.mp3')) out.push(p);
+    else if (AUDIO_EXT.test(e)) out.push(p);
   }
   return out;
 }
 
 /**
- * Build the corpus manifest: one entry per mp3, with syllable-count category,
+ * Build the corpus manifest: one entry per clip, with syllable-count category,
  * expected tones, and speaker/condition inferred from the directory layout.
+ *
+ * `tones` is what was SAID (ground truth for tone identification);
+ * `askedTones` is what the take was recorded against (what the app would ask
+ * for). They differ only on deliberate-error takes, flagged `mispronounced`.
+ * Both list tones 1–5 only, like toneDigits; a neutral syllable said with a
+ * full tone (mei0X2) therefore lengthens `tones` but not `askedTones`.
  */
 export function buildManifest (root) {
-  const files = walk(root).sort();
+  // A name with no tone digit glued to pinyin carries no label ("New
+  // Recording 101.m4a", TongTong's noisy takes) — there is nothing to score
+  // it against, so it is left out rather than guessed.
+  const files = walk(root).sort()
+    .filter(path => /[a-zv][0-5]/.test(parseToken(path.split('/').pop())));
   return files.map(path => {
-    const token = parseToken(path.split('/').pop());
+    const fname = path.split('/').pop();
+    const token = parseToken(fname);
     const { n } = countSyllables(token);
+    const digits = parseMispronunciations(fname);
+    const full = t => t >= 1 && t <= 5;
     return {
-      path, token, nSyl: n, tones: toneDigits(token), cat: categoryFor(n),
+      path, token, nSyl: n, cat: categoryFor(n),
+      tones: digits.map(d => d.said).filter(full),
+      askedTones: digits.map(d => d.asked).filter(full),
+      mispronounced: digits.some(d => d.asked !== d.said),
+      // Per tone digit, neutral (0) included — the full asked/said picture
+      // when the filename writes neutral tone as 0 (one digit per syllable).
+      digits,
       speaker: speakerOf(root, path), condition: conditionOf(path)
     };
   });

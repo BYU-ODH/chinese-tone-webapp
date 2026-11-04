@@ -1,6 +1,6 @@
 /*
  * segmentation-worker.mjs — fork target for parallel segmentation
- * validation. Mirrors toneaudio-worker.mjs's shape. Booted by
+ * validation. Mirrors analysis-worker.mjs's shape. Booted by
  * extractSegmentationResults() in segmentation-eval.mjs; never imported
  * by the parent.
  *

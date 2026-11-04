@@ -33,14 +33,24 @@
  * other positions unchanged). A 'good' there is the app telling a learner they
  * said a tone they did not say.
  *
+ * Real errors (drops that include them): deliberate wrong-tone takes, e.g.
+ * TongTong's "dian4X2hua4" — asked for 4-4, said 2-4. They are kept out of
+ * calibration and out of every native number above, then scored against what
+ * was ASKED — single words, doubles (neutral syllables included) and phrases. A 'good' on the syllable said wrong is
+ * the app accepting a real error, the measured counterpart of the simulated
+ * false-accept rate.
+ *
  * VARIANTS lets a candidate scoring change be compared against the shipped one
  * in a single run over identical features.
  *
  * Requires (both gitignored, research/personal data):
  *   .tone-cache/features-all-v<N>-speaker.json   (evaluate-tones.mjs, per-speaker)
- *   .tone-cache/segmentation-tune-double-stride1.json   (tune-segmentation*.mjs)
+ *   a ToneAudio_* drop — newest by default, or TONEAUDIO_DIR. Praat analyses
+ *   come from the drop's shared cache (analysis-cache.mjs); clips missing or
+ *   stale there are analyzed first, in parallel with TONEAUDIO_JOBS.
  *
  *   node scripts/evaluate-native-acceptance.mjs
+ *   TONEAUDIO_DIR=ToneAudio_2026-07-22 node scripts/evaluate-native-acceptance.mjs
  *   NATIVE_LABEL="syllable-slack" node scripts/evaluate-native-acceptance.mjs
  *   NATIVE_VARIANTS="syllableSlack=1,syllableSlack=1.5" node scripts/...   # compare
  *   NATIVE_FIT_PENALTY=5 node scripts/...   # refit contours with a curvature penalty
@@ -55,9 +65,10 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 import { FEATURE_CACHE_VERSION } from './lib/corpus-eval.mjs';
-import { CACHE_PATH as DOUBLE_CACHE } from './lib/segmentation-tune.mjs';
+import { loadOrExtract, loadErrorTakes } from './lib/segmentation-tune.mjs';
+import { resolveToneAudioDir } from './lib/toneaudio-eval.mjs';
 import { appendRun } from './lib/bench-log.mjs';
-import { SpeakerNormalizer, setCurvaturePenalty, CURVATURE_PENALTY } from '../docs/single-word/features.js';
+import { SpeakerNormalizer, extractFeatures, setCurvaturePenalty, CURVATURE_PENALTY } from '../docs/single-word/features.js';
 import { extractUtteranceFeatures, scoreUtterance } from '../docs/single-word/utterance.js';
 import { buildReferences, matchSyllable, sampleCoefs } from '../docs/single-word/tone-match.js';
 import { resolveSandhi } from '../docs/single-word/sandhi.js';
@@ -229,23 +240,41 @@ function scoreClip (tally, clip, res, opts) {
   }
 }
 
-function toneAudioDoubles () {
-  if (!existsSync(DOUBLE_CACHE)) {
-    console.log(`(skipping ToneAudio: no analysis cache at ${DOUBLE_CACHE})`);
+async function loadDoubles () {
+  const dir = resolveToneAudioDir(process.env.TONEAUDIO_DIR);
+  if (!dir || !existsSync(dir)) {
+    console.log('(skipping ToneAudio: no ToneAudio_* drop found and TONEAUDIO_DIR not set)');
     return null;
   }
-  const records = JSON.parse(readFileSync(DOUBLE_CACHE, 'utf8')).records
-    .filter(r => r.voiced && r.analysis);
-  const clips = records
+  console.log(`\nToneAudio corpus: ${dir}`);
+  const jobs = Math.max(1, parseInt(process.env.TONEAUDIO_JOBS || '1', 10));
+  // loadOrExtract serves correctly produced takes only, in path order.
+  const native = (await loadOrExtract(dir, { jobs, log: m => console.log(`  ${m}`) }))
+    .filter(r => r.voiced && r.analysis)
     .map(r => ({ ...r, ...sandhi(r.targetTones) }))
     .filter(r => r.surfaceTones);
+  // Calibration is what the app would have after a calibration pass: the
+  // speaker's own correct, quiet takes.
+  const calibrations = {};
+  for (const speaker of [...new Set(native.map(c => c.speaker))].sort()) {
+    calibrations[speaker] = speakerReference(native.filter(c => c.speaker === speaker && c.condition === 'Quiet'));
+  }
+  const errors = (await loadErrorTakes(dir, { jobs, log: m => console.log(`  ${m}`) }))
+    .filter(r => r.voiced && r.analysis)
+    .map(r => ({ ...r, ...sandhi(r.targetTones) }))
+    .filter(r => r.surfaceTones);
+  return { dir, native, errors, calibrations };
+}
 
+const CONDITIONS = ['Quiet', 'Noisy', 'Unlabeled'];
+
+function toneAudioDoubles ({ native: clips, calibrations }) {
   const results = {};
   const shapes = {};
   for (const speaker of [...new Set(clips.map(c => c.speaker))].sort()) {
     const mine = clips.filter(c => c.speaker === speaker);
-    const calibrated = speakerReference(mine.filter(c => c.condition === 'Quiet'));
-    for (const condition of ['Quiet', 'Noisy']) {
+    const calibrated = calibrations[speaker];
+    for (const condition of CONDITIONS) {
       const set = mine.filter(c => c.condition === condition);
       if (!set.length) continue;
       for (const regime of ['calibrated', 'fresh']) {
@@ -300,6 +329,144 @@ function toneAudioDoubles () {
   return results;
 }
 
+/* ------------------------------------------------ real errors */
+
+/**
+ * Deliberate wrong-tone takes, scored against what was ASKED, through the path
+ * the app would use: single words as the single-word app scores them
+ * (extractFeatures → matchSyllable against the asked tone), anything longer as
+ * the phrase trainer does (sandhi → guided segmentation → scoreUtterance).
+ *
+ * Per syllable said wrong: caught (close/bad) or accepted (good)? Per take:
+ * was the learner told every scored syllable was right? Syllables said
+ * correctly inside those takes are tallied too — rejections there are false
+ * alarms. Two kinds of "error" the app cannot see are counted apart, not as
+ * misses: a said tone the app accepts at that position anyway (a sandhi
+ * alternative), and an error ON a syllable asked as neutral, which the app
+ * never scores by design (utterance.js).
+ */
+function emptyErrorTally () {
+  return { takes: 0, takeAccepted: 0, wrong: 0, wrongGood: 0, wrongClose: 0, wrongBad: 0,
+    right: 0, rightGood: 0, onNeutral: 0, neutralOnlyTakes: 0, notAnError: 0, unscored: 0,
+    byAsked: Object.fromEntries([1, 2, 3, 4].map(k => [k, { n: 0, good: 0 }])), pairs: {} };
+}
+
+/** One error take → per-syllable verdicts against the asked tones. */
+function errorVerdicts (c, norm, opts) {
+  if (c.surfaceTones.length === 1) {
+    const f = extractFeatures(c.analysis, norm);
+    const tone = c.surfaceTones[0];
+    if (tone === 0) return [{ verdict: 'neutral' }];
+    const m = f.voiced ? matchSyllable(f, buildReferences(tone), opts) : null;
+    return [{ verdict: m ? m.verdict : 'uncertain' }];
+  }
+  const res = extractUtteranceFeatures(c.analysis, norm, c.surfaceTones, c.acceptedTones);
+  if (!res.voiced) return null;
+  return scoreUtterance(res.syllables, c.surfaceTones, c.acceptedTones, opts).verdicts;
+}
+
+function tallyErrorTake (t, c, verdicts, row) {
+  if (!verdicts || !verdicts.every(x => ['good', 'close', 'bad', 'neutral'].includes(x.verdict))) {
+    t.unscored++;
+    return;
+  }
+  let scoredErrors = 0;
+  let neutralErrors = 0;
+  verdicts.forEach((x, i) => {
+    const asked = c.surfaceTones[i];
+    const said = c.saidTones[i];
+    const isError = said !== c.targetTones[i];
+    if (asked === 0) { if (isError) { t.onNeutral++; neutralErrors++; } return; }
+    if (isError && c.acceptedTones[i].includes(said)) { t.notAnError++; return; }
+    if (!isError) { t.right++; if (x.verdict === 'good') t.rightGood++; return; }
+    scoredErrors++;
+    t.wrong++;
+    if (x.verdict === 'good') t.wrongGood++;
+    else if (x.verdict === 'close') t.wrongClose++;
+    else t.wrongBad++;
+    t.byAsked[asked].n++;
+    if (x.verdict === 'good') t.byAsked[asked].good++;
+    const key = `${asked}→${said}`;
+    t.pairs[key] = t.pairs[key] || { n: 0, good: 0 };
+    t.pairs[key].n++;
+    if (x.verdict === 'good') t.pairs[key].good++;
+    if (row) row({ pos: i + 1, verdict: x.verdict, problem: x.problem || '' });
+  });
+  if (!scoredErrors) { if (neutralErrors) t.neutralOnlyTakes++; return; }
+  t.takes++;
+  if (verdicts.every(x => x.verdict === 'good' || x.verdict === 'neutral')) t.takeAccepted++;
+}
+
+function realErrors ({ errors, calibrations }) {
+  const out = {};
+  const rows = [];
+  const cats = ['single', 'double', 'phrase'];
+  for (const speaker of [...new Set(errors.map(c => c.speaker))].sort()) {
+    for (const cat of cats) {
+      const takes = errors.filter(e => e.speaker === speaker && e.cat === cat);
+      if (!takes.length) continue;
+      for (const regime of ['calibrated', 'fresh']) {
+        if (regime === 'calibrated' && !calibrations[speaker]) continue;
+        const byVariant = {};
+        for (const v of VARIANTS) {
+          const t = emptyErrorTally();
+          for (const c of takes) {
+            const norm = regime === 'calibrated' ? calibrations[speaker] : new SpeakerNormalizer();
+            const logRow = v.name === 'shipped' && regime === 'calibrated'
+              ? r => rows.push({ speaker, token: c.token, asked: c.targetTones.join(''), said: c.saidTones.join(''), ...r })
+              : null;
+            tallyErrorTake(t, c, errorVerdicts(c, norm, v.opts), logRow);
+          }
+          byVariant[v.name] = t;
+        }
+        out[`${speaker}/${cat}/${regime}`] = byVariant;
+      }
+    }
+  }
+
+  console.log('\nREAL ERRORS — deliberate wrong-tone takes, scored against the tone ASKED for');
+  console.log('  caught = syllable said wrong marked close/bad;  accepted = marked good (a real false accept)');
+  console.log('  single words via the single-word app path; doubles/phrases via the phrase pipeline (segmentation errors included)');
+  for (const [key, byVariant] of Object.entries(out)) {
+    console.log(`\n  ${key}`);
+    console.log('    variant           takes  told "all good"   wrong syl  accepted  close    bad    ' +
+      'right syl good   by asked tone (accepted/n)');
+    for (const [name, t] of Object.entries(byVariant)) {
+      const byAsked = [1, 2, 3, 4].map(k => `T${k} ${t.byAsked[k].good}/${t.byAsked[k].n}`).join('  ');
+      const of = (n, d) => pct(d ? n / d : null);
+      console.log(`    ${name.padEnd(18)}${String(t.takes).padStart(5)}   ${of(t.takeAccepted, t.takes)}` +
+        `          ${String(t.wrong).padStart(4)}    ${of(t.wrongGood, t.wrong)}  ${of(t.wrongClose, t.wrong)} ${of(t.wrongBad, t.wrong)}` +
+        `    ${of(t.rightGood, t.right)} (${String(t.right).padStart(3)})   ${byAsked}`);
+    }
+    const s = byVariant.shipped;
+    console.log('    shipped, by asked→said: ' + Object.entries(s.pairs).sort().map(([k, p]) => `${k} ${p.good}/${p.n}`).join('  '));
+    if (s.onNeutral || s.notAnError || s.unscored) {
+      console.log(`    not scorable as errors: ${s.onNeutral} error syllables asked as neutral (never scored; ` +
+        `${s.neutralOnlyTakes} takes had no other error), ${s.notAnError} sandhi-allowed, ${s.unscored} takes unvoiced/uncertain`);
+    }
+  }
+  if (process.env.NATIVE_ERROR_ROWS) {
+    console.log('\n  per error syllable (shipped, calibrated):');
+    for (const r of rows) {
+      console.log(`    ${r.speaker.padEnd(9)} ${r.token.padEnd(26)} asked ${r.asked.padEnd(10)} said ${r.said.padEnd(10)} ` +
+        `syl ${r.pos}  ${r.verdict}${r.problem ? ' (' + r.problem + ')' : ''}`);
+    }
+  }
+
+  const summary = {};
+  for (const [key, byVariant] of Object.entries(out)) {
+    summary[key] = Object.fromEntries(Object.entries(byVariant).map(([name, t]) => [name, {
+      takes: t.takes, takeAccepted: t.takes ? t.takeAccepted / t.takes : null,
+      wrongSyllables: t.wrong, accepted: t.wrong ? t.wrongGood / t.wrong : null,
+      close: t.wrong ? t.wrongClose / t.wrong : null, bad: t.wrong ? t.wrongBad / t.wrong : null,
+      rightSyllables: t.right, rightSyllablesGood: t.right ? t.rightGood / t.right : null,
+      onNeutral: t.onNeutral, notAnError: t.notAnError, unscored: t.unscored,
+      byAsked: t.byAsked, pairs: t.pairs
+    }]));
+  }
+  return summary;
+}
+
 function summarize (t) {
   const tot = k => [1, 2, 3, 4].reduce((a, tone) => a + t.byTone[tone][k], 0);
   const n = tot('n');
@@ -321,10 +488,12 @@ console.log('='.repeat(64));
 console.log('Native acceptance — does the app tell native speakers they are right?');
 console.log('='.repeat(64));
 const tp = tonePerfect();
-const ta = toneAudioDoubles();
+const doubles = await loadDoubles();
+const ta = doubles ? toneAudioDoubles(doubles) : null;
+const re = doubles && doubles.errors.length ? realErrors(doubles) : null;
 
 appendRun({
   label: LABEL, corpus: 'native-acceptance', featureCacheVersion: FEATURE_CACHE_VERSION,
-  fitPenalty: FIT_PENALTY,
-  variants: VARIANTS.map(v => v.name), tonePerfect: tp, toneAudioDouble: ta
+  fitPenalty: FIT_PENALTY, toneAudioDir: doubles ? doubles.dir : null,
+  variants: VARIANTS.map(v => v.name), tonePerfect: tp, toneAudioDouble: ta, realErrors: re
 });

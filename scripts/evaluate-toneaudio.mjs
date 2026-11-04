@@ -97,6 +97,16 @@ function reportSingle (rs0, label) {
     }
   }
 
+  // Deliberate-error takes are scored above against the tone SAID; this is
+  // whether the classifier heard that, or the tone the take was asked for.
+  const errs = rs.filter(r => r.mispronounced && r.askedTones.length === 1);
+  if (errs.length) {
+    const heardSaid = errs.filter(r => r.pred === r.tones[0]).length;
+    const heardAsked = errs.filter(r => r.pred === r.askedTones[0]).length;
+    console.log(`  deliberate-error takes: ${errs.length}; classifier heard the tone said ${pct(heardSaid, errs.length)}, ` +
+      `the tone asked ${pct(heardAsked, errs.length)}`);
+  }
+
   appendRun({
     label, corpus: 'toneaudio-single', featureCacheVersion: FEATURE_CACHE_VERSION,
     sampleSize: { scored: rs.length, skipped: skipped.length, total: rs0.length },
