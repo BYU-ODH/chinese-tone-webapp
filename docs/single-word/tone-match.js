@@ -28,8 +28,10 @@
  * EXCURSION_CAP has the numbers and the reasoning.
  *
  * WHAT THIS MODULE DOES NOT DO: tone identity. It answers "how close to the
- * target is this?", never "which tone was this?" — classifier.js answers that,
- * and writes every diagnostic sentence.
+ * target is this?", never "which tone was this?" Nor does it write coaching
+ * text: feedback.js reads the sentence off the same match (height miss vs shape
+ * miss vs inside another tone's band), so the tip, the mark and the drawn line
+ * describe one comparison. classifier.js now only breaks T3 identity ties there.
  *
  * That split was originally justified by the rules simply being better at
  * identity. Against a REGISTER-AWARE corpus they are not: nearest-shape geometry
@@ -104,6 +106,37 @@ export const TONE_MODES = {
 
 /** Vertical slack allowed when aligning a production to a reference, semitones. */
 export const MAX_SHIFT_ST = 2.0;
+
+/**
+ * Extra per-syllable vertical slack inside a phrase, on top of the shared
+ * shift, semitones. See matchUtterance.
+ *
+ * One shared shift keeps a phrase's internal height structure, but judged
+ * against references recorded as ISOLATED syllables it also charges every
+ * natural height difference between syllables — declination, emphasis, the
+ * first syllable of 中国 sitting a little high — as error. Native testers hit
+ * exactly that: a level 中 above the band, marked "Almost". Measured with
+ * scripts/evaluate-native-acceptance.mjs on real native two-syllable words
+ * (Jinyue, quiet, calibrated; Wei is excluded as accented):
+ *
+ *   slack     words all good   syllables good   wrong tone accepted
+ *   0            42.7%            62.0%             3.1%
+ *   0.5          48.9%            67.7%             4.1%
+ *   1.0          50.3%            70.0%             4.9%
+ *   1.5          50.5%            70.8%             5.4%
+ *
+ * Applied only when register is trusted — see matchUtterance.
+ *
+ * Height misses fall 103 → 47 at 1.0 and the false-accept rate stays inside
+ * the 5% budget the tolerances were set under. It flattens past 1.0 because
+ * the total shift is still capped at ±MAX_SHIFT_ST (see slackShiftDeviation);
+ * with the cap lifted, slack keeps "helping" only by accepting wrong tones
+ * (13.9% at 3 ST). 1.0 ST is the same judgement LEARNER_FLOOR makes in
+ * build-tone-modes.mjs — a semitone of drift is not an error. What remains is
+ * mostly SHAPE misses, which slack cannot and should not fix: those need
+ * references fitted on connected native speech.
+ */
+export const SYLLABLE_SLACK_ST = 1.0;
 
 /**
  * How much vertical slack a production actually gets.
@@ -184,7 +217,8 @@ export function sampleCoefs (coefs) {
  * let a low level tone slide up onto the high level tone's reference and score
  * perfectly. Pass maxShift = 0 to compare at absolute register.
  *
- * @returns {{shift:number, clamped:boolean, rms:number, max:number}} semitones
+ * @returns {{shift:number, clamped:boolean, rms:number, max:number,
+ *   heightOffset:number, shapeRms:number}} semitones
  */
 export function deviation (a, b, maxShift = MAX_SHIFT_ST) {
   const n = Math.min(a.length, b.length);
@@ -192,18 +226,42 @@ export function deviation (a, b, maxShift = MAX_SHIFT_ST) {
   for (let i = 0; i < n; i++) want += b[i] - a[i];
   want /= n;
   const shift = Math.max(-maxShift, Math.min(maxShift, want));
+  return {
+    ...residuals(a, b, shift, n),
+    clamped: Math.abs(want) > maxShift + 1e-9
+  };
+}
+
+/*
+ * The residual of `a + shift` against `b`, and its split into HEIGHT and SHAPE.
+ *
+ * heightOffset is the mean residual — how far above (+) or below (−) the
+ * reference the shifted line sits overall — and shapeRms is what is left once
+ * that is removed. The two are orthogonal, so rms² = heightOffset² + shapeRms²
+ * exactly, and a caller can say WHICH kind of miss made up the verdict instead
+ * of reporting one number that conflates "right shape, sung high" with "wrong
+ * shape". With an unclamped least-squares shift heightOffset is zero by
+ * construction; it only becomes non-zero where the shift was bounded or imposed
+ * (a phrase's shared shift), which is exactly where height is being judged.
+ */
+function residuals (a, b, shift, n) {
   let ss = 0;
+  let sum = 0;
   let mx = 0;
   for (let i = 0; i < n; i++) {
     const e = a[i] + shift - b[i];
     ss += e * e;
+    sum += e;
     if (Math.abs(e) > mx) mx = Math.abs(e);
   }
+  const heightOffset = sum / n;
+  const ms = ss / n;
   return {
     shift,
-    clamped: Math.abs(want) > maxShift + 1e-9,
-    rms: Math.sqrt(ss / n),
-    max: mx
+    rms: Math.sqrt(ms),
+    max: mx,
+    heightOffset,
+    shapeRms: Math.sqrt(Math.max(0, ms - heightOffset * heightOffset))
   };
 }
 
@@ -267,8 +325,8 @@ export function buildReferences (tone, targetEntry = null) {
  *   contour rather than its Legendre fit; note the shipped tolerances were
  *   measured against fits, so raw contours will read as worse until they are
  *   re-derived.
- * @returns {null|{ref, refIndex, shift, shiftClamped, rms, max, verdict,
- *   durationRatio, durationOk, band}}
+ * @returns {null|{ref, refIndex, shift, shiftClamped, rms, max, heightOffset,
+ *   shapeRms, verdict, durationRatio, durationOk, band}}
  */
 export function matchSyllable (features, refs, opts = {}) {
   if (!features || !features.voiced || !refs || refs.length === 0) return null;
@@ -279,10 +337,11 @@ export function matchSyllable (features, refs, opts = {}) {
     : MAX_SHIFT_ST;
   const maxShift = shiftLimitFor(features, requested);
 
+  const slack = Number.isFinite(opts.slack) && opts.slack > 0 ? opts.slack : 0;
   let best = null;
   refs.forEach((ref, refIndex) => {
     const d = Number.isFinite(opts.shift)
-      ? fixedShiftDeviation(contour, ref.curve, opts.shift)
+      ? slackShiftDeviation(contour, ref.curve, opts.shift, slack, maxShift)
       : deviation(contour, ref.curve, maxShift);
     if (!best || d.rms < best.d.rms) best = { ref, refIndex, d };
   });
@@ -314,6 +373,8 @@ export function matchSyllable (features, refs, opts = {}) {
     shiftClamped: d.clamped,
     rms: d.rms,
     max: d.max,
+    heightOffset: d.heightOffset,
+    shapeRms: d.shapeRms,
     verdict,
     durationRatio,
     durationOk,
@@ -321,17 +382,28 @@ export function matchSyllable (features, refs, opts = {}) {
   };
 }
 
-/** Deviation with an externally imposed shift (no solving, no clamping). */
-function fixedShiftDeviation (a, b, shift) {
+/**
+ * Deviation around an externally imposed shift. With slack 0 the shift is used
+ * as given; with slack > 0 the syllable may move up to ±slack further toward
+ * its own least-squares fit, and only the height left over beyond that counts.
+ *
+ * The slack never takes the TOTAL shift past ±maxShift. That bound is what
+ * stops one tone sliding onto another (T2's reference sits ~3 ST above T3's),
+ * and slack exists to forgive height differences BETWEEN syllables, not to
+ * widen it — so a one-syllable utterance, whose shared shift is already its
+ * own clamped best fit, gains nothing from it.
+ */
+function slackShiftDeviation (a, b, shift, slack = 0, maxShift = Infinity) {
   const n = Math.min(a.length, b.length);
-  let ss = 0;
-  let mx = 0;
-  for (let i = 0; i < n; i++) {
-    const e = a[i] + shift - b[i];
-    ss += e * e;
-    if (Math.abs(e) > mx) mx = Math.abs(e);
+  let s = shift;
+  if (slack > 0) {
+    let want = 0;
+    for (let i = 0; i < n; i++) want += b[i] - a[i];
+    want /= n;
+    s = Math.max(shift - slack, Math.min(shift + slack, want));
+    if (Math.abs(s) > maxShift) s = Math.sign(s) * Math.max(maxShift, Math.abs(shift));
   }
-  return { shift, clamped: false, rms: Math.sqrt(ss / n), max: mx };
+  return { ...residuals(a, b, s, n), clamped: false };
 }
 
 /**
@@ -358,12 +430,19 @@ export function bandFor (ref) {
  *
  * Two passes: solve each syllable freely to find which realization it is aiming
  * at and what shift it wants, take the MEDIAN of those wants (robust to one
- * mistracked syllable), clamp it, then re-match everything at that fixed shift.
+ * mistracked syllable), clamp it, then re-match everything at that shift — each
+ * syllable allowed a further ±SYLLABLE_SLACK_ST toward its own fit, so ordinary
+ * height variation between syllables is forgiven while a phrase said all on one
+ * pitch is still not (a flat T1 after a T4 is still ~5 ST off).
  *
  * @param {object[]} syllables  extractSyllableFeatures() structs, in order
  * @param {Array[]} refsPerSyllable  buildReferences() output per syllable; an
  *   empty array marks a neutral/unscored position and yields a null match
- * @returns {{shift:number, shiftClamped:boolean, matches:Array}}
+ * @param {object} [opts]
+ * @param {number} [opts.maxShift]
+ * @param {number} [opts.syllableSlack]  override SYLLABLE_SLACK_ST (0 disables)
+ * @returns {{shift:number, shiftClamped:boolean, matches:Array}} `shift` is the
+ *   shared one; each match's own `shift` includes its slack.
  */
 export function matchUtterance (syllables, refsPerSyllable, opts = {}) {
   const requested = Number.isFinite(opts.maxShift) ? opts.maxShift : MAX_SHIFT_ST;
@@ -393,8 +472,15 @@ export function matchUtterance (syllables, refsPerSyllable, opts = {}) {
     shift = Math.max(-maxShift, Math.min(maxShift, median));
   }
 
+  /* Slack only where register is trusted. Untrusted, the shared shift is
+   * already unbounded and relative height between syllables is the ONLY height
+   * information left (shiftLimitFor); loosening it there measured +5.6pp wrong
+   * tones accepted (9.7% → 15.3%) on native two-syllable words. */
+  const slack = maxShift === Infinity
+    ? 0
+    : (Number.isFinite(opts.syllableSlack) ? opts.syllableSlack : SYLLABLE_SLACK_ST);
   const matches = syllables.map((f, i) =>
-    matchSyllable(f, refsPerSyllable[i], { shift }));
+    matchSyllable(f, refsPerSyllable[i], { shift, slack }));
 
   return { shift, shiftClamped: clamped, matches };
 }

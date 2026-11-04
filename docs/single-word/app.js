@@ -26,10 +26,11 @@ import {
 import { ensureReady, analyzeWav, resynthesizeWithPitch } from './praat-engine.js';
 import { ensureDenoiseReady, denoise } from './denoise.js';
 import { extractFeatures, SpeakerNormalizer } from './features.js';
-import { buildCorrectedPitchPointsForSyllable } from './pitch-correct.js';
+import { buildCorrectedPitchPointsForSyllable, allScoredGood } from './pitch-correct.js';
 import { classify } from './classifier.js';
 import { renderSyllable, renderTargetOnly } from './viz.js';
 import { buildReferences, matchSyllable } from './tone-match.js';
+import { explainMatch } from './feedback.js';
 import { loadTargets } from './targets.js';
 import { WORDS } from './words.js';
 import { CalibrationSession, shouldCalibrate } from './calibration.js';
@@ -40,6 +41,11 @@ const VERDICT_TEXT = {
   bad: { label: 'Try again', cls: 'bad' },
   uncertain: { label: 'Couldn\'t hear that', cls: 'uncertain' }
 };
+
+/* A 'close' whose only miss is height is the right tone said a little high or
+ * low — not the same thing as a tone that is nearly right, and native testers
+ * read "Almost" on it as "you said it wrong". */
+const RIGHT_TONE_TEXT = { label: '✓ Right tone', cls: 'close' };
 
 const UNCERTAIN_REASON_TEXT = {
   'no-voice': 'I didn\'t hear your voice clearly. Try again, a bit louder.',
@@ -324,11 +330,15 @@ function bindPracticeHandlers () {
         // aren't graded, so there is no verdict for a correction to belong to.
         if (!isCalibrating()) {
           state.correction = buildCorrectedPitchPointsForSyllable(
-            analysis, features, target, state.normalizer);
+            analysis, features, match, state.normalizer);
           state.correctedWavBlob = null;
           state.correctionPromise = null;
           enableCorrectedPlayback(!!state.correction && !!state.lastWavBlob);
-          els.playFixedBtn.textContent = 'Play your corrected voice';
+          // A good attempt is left as recorded (pitch-correct.js), so say
+          // that rather than offering a "correction" identical to the take.
+          els.playFixedBtn.textContent = allScoredGood([match])
+            ? 'Already on target — nothing to correct'
+            : 'Play your corrected voice';
         }
 
         // Update the running speaker reference with the filtered
@@ -341,11 +351,12 @@ function bindPracticeHandlers () {
           return;
         }
 
-        // Geometry decides good/close/bad because geometry is what was drawn;
-        // classify() still supplies the coaching sentence and its own opinion of
-        // which tone it heard.
+        // Geometry decides good/close/bad because geometry is what was drawn,
+        // and the tip is read off the same match (feedback.js). classify() only
+        // breaks ties on T3 identity, where geometry is weakest.
         const cls = classify(word.tone, features);
-        showVerdict({ ...cls, verdict: match ? match.verdict : 'uncertain' }, word.tone, match);
+        const why = explainMatch(features, match, { targetTone: word.tone, classified: cls });
+        showVerdict(match ? match.verdict : 'uncertain', why, match);
       } catch (err) {
         console.error(err);
         els.feedback.innerHTML =
@@ -477,11 +488,13 @@ function clearCorrection () {
   els.playFixedBtn.textContent = 'Play your corrected voice';
 }
 
-function showVerdict (v, targetTone, match) {
-  const meta = VERDICT_TEXT[v.verdict] || VERDICT_TEXT.uncertain;
+function showVerdict (verdict, why, match) {
+  const meta = (verdict === 'close' && why.kind === 'height')
+    ? RIGHT_TONE_TEXT
+    : (VERDICT_TEXT[verdict] || VERDICT_TEXT.uncertain);
   let html = `<span class="badge ${meta.cls}">${meta.label}</span>`;
-  if (v.verdict !== 'good' && v.diagnostic) {
-    html += `<div class="diagnostic">${escapeHtml(v.diagnostic)}</div>`;
+  if (verdict !== 'good' && why.message) {
+    html += `<div class="diagnostic">${escapeHtml(why.message)}</div>`;
   }
   // Duration is reported, never scored — see tone-match.js. Saying it out loud
   // is what keeps it from being the invisible reason a good-looking contour
@@ -490,10 +503,6 @@ function showVerdict (v, targetTone, match) {
     html += `<div class="diagnostic">${match.durationRatio > 1
       ? 'That was a bit long — try saying it more briskly.'
       : 'That was very short — give the tone room to move.'}</div>`;
-  }
-  if (v.bestTone && v.bestTone !== targetTone &&
-      v.scores[v.bestTone - 1] > v.targetScore + 0.1) {
-    html += `<div class="detected">I heard tone ${v.bestTone}.</div>`;
   }
   els.feedback.innerHTML = html;
 }

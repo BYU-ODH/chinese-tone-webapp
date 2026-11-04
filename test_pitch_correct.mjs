@@ -2,33 +2,26 @@
  * Pitch-correction end-to-end test, on REAL recordings.
  *
  * The feature's claim is narrow and worth stating precisely: "this is your
- * own voice, with the PITCH replaced by the contour you were just shown."
- * Everything here checks that claim by pushing the corrected audio back
- * through the unmodified analysis pipeline — the same one that scored the
- * original — rather than by inspecting the pitch points we asked for. That
- * closes the loop through PSOLA, so it fails if the resynthesis ignores the
- * tier, if the tier is laid over the wrong time span, or if the anchor is
- * wrong.
+ * own voice, moved only as far as it takes to land inside the band you were
+ * just shown." Everything here checks that claim by pushing the corrected
+ * audio back through the unmodified analysis pipeline — the same one that
+ * scored the original — rather than by inspecting the pitch points we asked
+ * for. That closes the loop through PSOLA, so it fails if the resynthesis
+ * ignores the tier, if the tier is laid over the wrong time span, or if the
+ * correction is computed in the wrong coordinates.
  *
- *   1. SHAPE. Re-measured, each corrected syllable's contour must match the
- *      target's Legendre shape (c1..c3 — reference-independent, so this
- *      compares curves without having to agree on a register).
- *   2. LEVEL. Shape mode must leave the syllable at the learner's own pitch
- *      height; register mode must move it onto the trusted reference. Two
- *      different anchors, two different failure modes (pitch-correct.js).
- *   3. NOTHING ELSE MOVED. Duration, sample rate and voicing preserved: a
- *      manipulation that quietly retimed or devoiced the audio would be a
- *      different artifact, and a pitch-only check would never see it.
- *   4. VERDICTS DON'T REGRESS, and 'good' goes up.
+ *   1. TRACKING. The audio carries the contour that was requested.
+ *   2. INSIDE THE BAND. Re-measured over the same window and at the same
+ *      shift the canvas drew it at, each corrected syllable's line lies inside
+ *      the 'good' band of the reference it was scored against.
+ *   3. MINIMAL. Syllables scored 'good' are not touched, and a corrected
+ *      syllable whose height was already inside the band keeps its height —
+ *      the learner's register survives (pitch-correct.js header).
+ *   4. NOTHING ELSE MOVED. Duration, sample rate and voicing preserved.
+ *   5. VERDICTS DON'T REGRESS.
  *
- * What this deliberately does NOT assert is that every corrected syllable
- * re-scores 'good'. It measurably doesn't, and correctly so: the classifier
- * weighs voiced DURATION as well as pitch (T4's score is attenuated as it
- * lengthens, T3's is boosted — see classifier.js), and the corpus contains
- * syllables held for well over a second. Correcting pitch cannot fix those
- * and must not try — retiming the learner's speech would break the one
- * promise the feature makes. An assertion demanding 'good' there would be
- * demanding the wrong behavior.
+ * Scoring is the app's: sandhi-resolved tones, scoreUtterance() (tone-match.js
+ * geometry, per-syllable slack included), and the matches it returns.
  *
  * Run from the project root:
  *   node test_pitch_correct.mjs
@@ -46,28 +39,16 @@ import {
   legendreFit, movingAverage
 } from './docs/single-word/features.js';
 import {
-  extractUtteranceFeatures, classifyUtterance, commitUtteranceToNormalizer
+  extractUtteranceFeatures, scoreUtterance, commitUtteranceToNormalizer
 } from './docs/single-word/utterance.js';
-import { classify } from './docs/single-word/classifier.js';
-import { loadTargets, getSyllableTargets } from './docs/single-word/targets.js';
+import { sampleCoefs, matchSyllable } from './docs/single-word/tone-match.js';
+import { resolveSandhi } from './docs/single-word/sandhi.js';
 import { buildCorrectedPitchPoints } from './docs/single-word/pitch-correct.js';
 import { buildManifest } from './scripts/lib/pinyin-segment.mjs';
 
 const CORPUS = './ToneAudio_2026-07-22';
 const RESYNTH_PATH = '/tmp/corrected.wav';
 const CLIPS_PER_SPEAKER = 14;
-
-/* targets.js fetches targets.json relative to its own module URL. Node's
- * fetch() won't do file://, so serve it off disk — the app's own loader is
- * still the thing under test, just with the transport swapped. */
-globalThis.fetch = async (url) => {
-  try {
-    const text = readFileSync(fileURLToPath(url), 'utf8');
-    return { ok: true, json: async () => JSON.parse(text) };
-  } catch (_e) {
-    return { ok: false, json: async () => ({}) };
-  }
-};
 
 /* praat-wasm chatters on stderr for every object it reads. */
 function quiet (fn) {
@@ -111,24 +92,6 @@ function toWav (praat, path) {
 
 function voicedFrames (analysis) {
   return analysis.pitch.values.filter(v => Number.isFinite(v) && v > 0).length;
-}
-
-/*
- * RMS distance between two Legendre curves over normalized time, in
- * semitones, ignoring c0. The non-constant Legendre polynomials are
- * orthogonal on [-1, +1] with mean square 1/(2k+1), so this has a closed
- * form and needs no sampling. Dropping c0 is the point: it makes the
- * comparison independent of which reference each fit was made against, so
- * "is this the right SHAPE" can be answered separately from "is it at the
- * right height" — which the level checks below handle on their own terms.
- */
-function shapeDistance (a, b) {
-  let sum = 0;
-  for (let k = 1; k <= 3; k++) {
-    const d = (a[k] || 0) - (b[k] || 0);
-    sum += d * d / (2 * k + 1);
-  }
-  return Math.sqrt(sum);
 }
 
 /*
@@ -241,103 +204,115 @@ function featuresOverSpans (analysis, spans, normalizer) {
     prep, { start: clamp(sp.start), end: clamp(sp.end) }, normalizer));
 }
 
+/* Mean recorded log2 Hz over a window — where the learner's own voice sat. */
+function recordedLevel (analysis, startSec, endSec) {
+  const { n, dx, x1, values } = analysis.pitch;
+  let sum = 0, m = 0;
+  for (let k = 0; k < n; k++) {
+    const t = x1 + k * dx;
+    if (t < startSec || t > endSec) continue;
+    if (Number.isFinite(values[k]) && values[k] > 0) { sum += Math.log2(values[k]); m++; }
+  }
+  return m ? sum / m : NaN;
+}
+
+/*
+ * Re-measure a syllable's drawn line against the band it was scored in: fit
+ * the corrected audio over the ORIGINAL core window, express it in semitones re
+ * the same speaker reference, and compare to the matched reference at the same
+ * shift. Returns the RMS deviation (semitones) — the verdict's own number.
+ */
+function bandDeviation (analysis, f, match, refLog) {
+  const fit = fitOverWindow(analysis, f.coreStartTime, f.coreEndTime);
+  if (!fit || !Number.isFinite(refLog)) return NaN;
+  const st = [fit[0] - 12 * refLog, fit[1], fit[2], fit[3]];
+  return matchSyllable({ voiced: true, coefs: st, voicedFrameCount: f.voicedFrameCount },
+    [match.ref], { shift: match.shift }).rms;
+}
+
 /*
  * One case: score a clip, correct it, re-score the corrected audio.
  * `normalizer` is shared across a speaker's clips exactly as it is in a live
  * session, so later clips reach the register-trusted path.
  */
 function runCase (praat, entry, normalizer) {
-  const tones = entry.tones;
+  const { surfaceTones: tones, acceptedTones, flags } =
+    resolveSandhi(entry.tones.map(tone => ({ tone })));
+  if (flags.length) return { skip: 'ambiguous-sandhi' };
   const analysis = analyze(praat, entry.path);
   if (!analysis) return { skip: 'unreadable' };
 
-  const res = extractUtteranceFeatures(analysis, normalizer, tones);
+  const res = extractUtteranceFeatures(analysis, normalizer, tones, acceptedTones);
   if (!res.voiced) return { skip: res.reason };
 
-  const verdicts = classifyUtterance(res.syllables, tones);
-  const targets = tones.map((tone, i) => {
-    if (tone === 0) return null;
-    const base = syllableAt(entry, i);
-    const t = base ? getSyllableTargets(base)[tone] : null;
-    return t ? { tone, coefs: t.coefs } : null;
-  });
+  const { verdicts, matches } = scoreUtterance(res.syllables, tones, acceptedTones);
+  const refLogs = res.syllables.map(f => (f && f.voiced ? normalizer.referenceLogF0(f.medianHz) : null));
 
   // Built BEFORE the normalizer is committed, exactly as the component does,
-  // so the correction is anchored on the register the attempt was scored in.
-  const correction = buildCorrectedPitchPoints(analysis, res, targets, normalizer);
+  // so the correction is computed in the register the attempt was scored in.
+  const correction = buildCorrectedPitchPoints(analysis, res, matches, normalizer);
+  const goodSyllables = verdicts.map((v, i) => (v.verdict === 'good' ? i : -1)).filter(i => i >= 0);
   if (!correction) {
     commitUtteranceToNormalizer(normalizer, res.syllables, tones);
-    return { skip: 'nothing-correctable' };
+    return { skip: goodSyllables.length ? 'all-good' : 'nothing-correctable' };
   }
 
   const corrected = resynthesize(praat, toWav(praat, entry.path), correction.points);
 
   // Re-measure the corrected audio against the SAME normalizer state the
-  // original was scored against — hence before the commit below. Otherwise
-  // the two measurements would be taken against two different registers and
-  // any level comparison between them would be meaningless.
+  // original was scored against — hence before the commit below.
   const soundBack = quiet(() => praat.readAudio(
     corrected.buffer.slice(corrected.byteOffset, corrected.byteOffset + corrected.byteLength),
     '/tmp/back.wav'));
   const after = parseAnalysisOutput(praat.run(buildAnalysisScript(soundBack.id)));
   praat.removeAll();
 
-  // Measured over the ORIGINAL spans, NOT by re-running guided segmentation.
-  // Re-segmenting would move the boundaries — the search is scored by the
-  // very classifier whose inputs we just changed — and then "before" and
-  // "after" would describe different stretches of audio. On a steep T4 a
-  // 50 ms boundary shift moves the fitted mean by several semitones, which
-  // is enough to manufacture failures out of a correction that worked. The
-  // resynthesis preserves length and frame grid exactly (asserted below), so
-  // the original frame indices still address the same moments in time.
+  // Measured over the ORIGINAL spans, NOT by re-running guided segmentation:
+  // re-segmenting would move the boundaries, and "before" and "after" would
+  // describe different stretches of audio. The resynthesis preserves length
+  // and frame grid exactly (asserted below).
   const afterFeatures = featuresOverSpans(after, res.spans, normalizer);
   const verdictsAfter = afterFeatures &&
-    afterFeatures.map((f, i) => classify(tones[i], f));
+    scoreUtterance(afterFeatures, tones, acceptedTones).verdicts;
 
-  const syllables = correction.correctedSyllables.map(i => {
-    const fBefore = res.syllables[i];
-    const fAfter = afterFeatures ? afterFeatures[i] : null;
-    const target = targets[i];
-    // The window pitch-correct.js laid the target over: this syllable's
-    // vowel core, as measured on the ORIGINAL recording.
-    const w = [fBefore.coreStartTime, fBefore.coreEndTime];
-    const fitBefore = fitOverWindow(analysis, w[0], w[1]);
-    const fitAfter = fitOverWindow(after, w[0], w[1]);
-    const periodicity = voicedFraction(analysis, w[0], w[1]);
+  const describe = (i, corrected) => {
+    const f = res.syllables[i];
+    const m = matches[i];
+    const w = [f.coreStartTime, f.coreEndTime];
     const track = trackingError(after, correction.points, w[0], w[1]);
-    // Where the app measured the learner's own voice for this syllable —
-    // the level the shape-mode anchor is supposed to reproduce.
-    const learnerRef = normalizer.referenceLogF0(fBefore.medianHz);
-    const learnerLevel = learnerRef == null ? NaN : learnerRef + fBefore.coefs[0] / 12;
     return {
       index: i,
-      tone: tones[i],
-      periodicity,
+      tone: m ? m.ref.tone : tones[i],
+      corrected,
+      periodicity: voicedFraction(analysis, w[0], w[1]),
       trackErr: track.median,
-      requestedLevel: requestedLevel(correction.points, w[0], w[1]),
-      learnerLevel,
       trackFrames: track.n,
       octaveFrames: track.octaveFrames,
-      measured: !!(fitAfter && fitBefore),
-      shapeBefore: fitBefore ? shapeDistance(fitBefore, target.coefs) : NaN,
-      shapeAfter: fitAfter ? shapeDistance(fitAfter, target.coefs) : NaN,
-      // Where the corrected syllable ended up, vs. where it was asked to go.
-      levelBefore: fitBefore ? fitBefore[0] / 12 : NaN,
-      levelAfter: fitAfter ? fitAfter[0] / 12 : NaN,
-      levelWanted: Math.log2(correction.anchorsHz[i]) + target.coefs[0] / 12,
+      // Requested level over the core vs where the app measured the learner
+      // (the fit's c0 — what the canvas drew; the raw frame mean would count
+      // the creak and octave frames the fit filters out as "height").
+      levelMoveSt: 12 * (requestedLevel(correction.points, w[0], w[1]) -
+        (refLogs[i] + f.coefs[0] / 12)),
+      recordedMoveSt: 12 * (requestedLevel(correction.points, w[0], w[1]) - recordedLevel(analysis, w[0], w[1])),
+      heightInside: m ? Math.abs(m.heightOffset) <= 0.7 * m.ref.tolerance.good : null,
+      goodTol: m ? m.ref.tolerance.good : NaN,
+      devBefore: m ? m.rms : NaN,
+      devAfter: m ? bandDeviation(after, f, m, refLogs[i]) : NaN,
+      adjust: correction.adjustments[i],
       verdictBefore: verdicts[i] ? verdicts[i].verdict : null,
-      verdictAfter: verdictsAfter && verdictsAfter[i] ? verdictsAfter[i].verdict : null,
-      // The classifier's non-pitch criterion (see the file header).
-      framesAfter: fAfter && fAfter.voiced ? fAfter.voicedFrameCount : null
+      verdictAfter: verdictsAfter && verdictsAfter[i] ? verdictsAfter[i].verdict : null
     };
-  });
+  };
+
+  const syllables = correction.correctedSyllables.map(i => describe(i, true));
+  const untouched = goodSyllables.map(i => describe(i, false));
 
   commitUtteranceToNormalizer(normalizer, res.syllables, tones);
 
   return {
     token: entry.token,
-    mode: correction.mode,
     syllables,
+    untouched,
     durBefore: analysis.duration,
     durAfter: after.duration,
     srBefore: analysis.sampleRate,
@@ -347,23 +322,12 @@ function runCase (praat, entry, normalizer) {
   };
 }
 
-/* Corpus filenames are pinyin+tone with no syllable boundaries marked. For
- * target lookup only the base syllable matters, and getSyllableTargets falls
- * back cleanly for anything it doesn't recognize. */
-function syllableAt (entry, i) {
-  const parts = entry.token.match(/[a-z]+[0-9]?/g) || [];
-  const p = parts[i];
-  return p ? p.replace(/[0-9]/g, '') : null;
-}
-
 function median (xs) {
   const v = xs.filter(Number.isFinite).sort((a, b) => a - b);
   return v.length ? v[v.length >> 1] : NaN;
 }
 
 async function main () {
-  await loadTargets();
-
   const manifest = buildManifest(CORPUS)
     .filter(e => e.cat === 'double' && e.condition === 'Quiet' &&
                  e.tones.every(t => t >= 1 && t <= 4));
@@ -383,38 +347,47 @@ async function main () {
   console.log('Ready.\n');
 
   const clips = [];
+  let allGood = 0;
   for (const [speaker, list] of bySpeaker) {
     console.log(`=== ${speaker} ===`);
     const normalizer = new SpeakerNormalizer();
     for (const entry of list.slice(0, CLIPS_PER_SPEAKER)) {
       const r = runCase(praat, entry, normalizer);
-      if (r.skip) { console.log(`  ${entry.token}: skipped (${r.skip})`); continue; }
+      if (r.skip) {
+        if (r.skip === 'all-good') allGood++;
+        console.log(`  ${entry.token}: ${r.skip === 'all-good' ? 'all good — left as recorded' : 'skipped (' + r.skip + ')'}`);
+        continue;
+      }
       clips.push(r);
       const per = r.syllables.map(sy =>
-        `T${sy.tone} shape ${sy.shapeBefore.toFixed(2)}→${sy.shapeAfter.toFixed(2)}ST` +
-        ` ${sy.verdictBefore}→${sy.verdictAfter}`);
-      console.log(`  ${r.token.padEnd(12)} ${r.mode.padEnd(8)} | ${per.join(' | ')}`);
+        `T${sy.tone} rms ${sy.devBefore.toFixed(2)}→${sy.devAfter.toFixed(2)} (≤${sy.goodTol}) ` +
+        `moved ${sy.adjust.meanAbsSt.toFixed(2)}ST ${sy.verdictBefore}→${sy.verdictAfter}`);
+      const kept = r.untouched.map(sy => `T${sy.tone} good, untouched`);
+      console.log(`  ${r.token.padEnd(12)} | ${[...per, ...kept].join(' | ')}`);
     }
     console.log();
   }
 
-  const syls = clips.flatMap(c => c.syllables.map(sy => ({ ...sy, mode: c.mode, token: c.token })));
-  const measured = syls.filter(sy => sy.measured);
+  const syls = clips.flatMap(c => c.syllables.map(sy => ({ ...sy, token: c.token })));
+  const kept = clips.flatMap(c => c.untouched.map(sy => ({ ...sy, token: c.token })));
+  const measured = syls.filter(sy => Number.isFinite(sy.devAfter));
 
-  // Where the residuals live. Printed rather than asserted around, so the
-  // gates chosen below are visible and arguable.
-  console.log('periodicity   n   median tracking err   median |level err|');
+  console.log('periodicity   n   median tracking err   median rms after');
   for (const [lo, hi] of [[0, 0.5], [0.5, 0.8], [0.8, 0.95], [0.95, 1.01]]) {
     const g = measured.filter(sy => sy.periodicity >= lo && sy.periodicity < hi);
     if (!g.length) continue;
     console.log(`  ${lo.toFixed(2)}-${hi.toFixed(2)}  ${String(g.length).padStart(3)}` +
       `   ${median(g.map(sy => sy.trackErr)).toFixed(2)} ST`.padStart(21) +
-      `   ${median(g.map(sy => Math.abs(12 * (sy.levelAfter - sy.levelWanted)))).toFixed(2)} ST`.padStart(20));
+      `   ${median(g.map(sy => sy.devAfter)).toFixed(2)} ST`.padStart(18));
   }
   const octFrames = syls.reduce((n, sy) => n + sy.octaveFrames, 0);
   const allFrames = syls.reduce((n, sy) => n + sy.trackFrames, 0);
   console.log(`\ntracker octave errors on the corrected audio: ` +
-    `${octFrames}/${allFrames} frames (${(100 * octFrames / allFrames).toFixed(1)}%)\n`);
+    `${octFrames}/${allFrames} frames (${(100 * octFrames / allFrames).toFixed(1)}%)`);
+  console.log(`clips left as recorded because every syllable was already good: ${allGood}`);
+  console.log(`mean change applied to corrected syllables: ` +
+    `${median(syls.map(sy => sy.adjust.meanAbsSt)).toFixed(2)} ST median ` +
+    `(largest single frame ${Math.max(...syls.map(sy => sy.adjust.maxAbsSt)).toFixed(2)} ST)\n`);
 
   /* ------------------------------ assertions ------------------------------ */
   let pass = 0, fail = 0;
@@ -424,9 +397,7 @@ async function main () {
   };
 
   console.log('='.repeat(70));
-  check(`corrected ${syls.length} syllables across ${clips.length} clips`, syls.length >= 20);
-  // The periodicity gate in pitch-correct.js must actually hold: a syllable
-  // PSOLA can't retime has to be refused, not silently handed back unchanged.
+  check(`corrected ${syls.length} syllables across ${clips.length} clips`, syls.length >= 10);
   const tooQuiet = syls.filter(sy => sy.periodicity < 0.5);
   check('no syllable below the periodicity gate was offered a correction',
     tooQuiet.length === 0,
@@ -435,8 +406,7 @@ async function main () {
     measured.length === syls.length,
     `${syls.length - measured.length} became unmeasurable`);
 
-  // 1. The audio carries the contour it was asked to carry. This is the
-  //    assertion the feature lives or dies by.
+  // 1. The audio carries the contour it was asked to carry.
   const trackMedian = median(syls.map(sy => sy.trackErr));
   check(`median frame-level tracking error ≤ 0.5 ST (got ${trackMedian.toFixed(2)})`,
     trackMedian <= 0.5);
@@ -446,97 +416,68 @@ async function main () {
     offTrack.map(sy => `${sy.token}[${sy.index}] T${sy.tone} ${sy.trackErr.toFixed(2)} ST` +
       ` (voiced ${(100 * sy.periodicity).toFixed(0)}%)`).join('; '));
 
-  // 2. Shape, via the app's own Legendre decomposition over the targeted
-  //    window: the contour is not merely close, it is the target's curve.
-  const shapeAfter = median(measured.map(sy => sy.shapeAfter));
-  const shapeBefore = median(measured.map(sy => sy.shapeBefore));
-  check(`median shape error ≤ 1.0 ST (got ${shapeAfter.toFixed(2)}, was ${shapeBefore.toFixed(2)})`,
-    shapeAfter <= 1.0);
+  // 2. Re-measured, the corrected line is inside the band it was scored in.
+  //    A syllable whose re-analysis has octave-off frames is excluded: those
+  //    frames are the tracker failing on the corrected audio (see
+  //    trackingError), and a Legendre fit through an octave jump measures the
+  //    jump, not the correction. Excluded syllables are listed, not hidden.
+  const octaveHit = measured.filter(sy => sy.octaveFrames > 0);
+  if (octaveHit.length) {
+    console.log(`      (in-band check excludes ${octaveHit.length} with tracker octave errors after: ` +
+      octaveHit.map(sy => `${sy.token}[${sy.index}] T${sy.tone} ${sy.octaveFrames} frames`).join('; ') + ')');
+  }
+  const bandable = measured.filter(sy => sy.octaveFrames === 0);
+  const outside = bandable.filter(sy => sy.devAfter > sy.goodTol);
+  check(`≥90% of corrected syllables re-measure inside their 'good' band ` +
+    `(${bandable.length - outside.length}/${bandable.length})`,
+    outside.length <= 0.1 * bandable.length,
+    outside.slice(0, 8).map(sy => `${sy.token}[${sy.index}] T${sy.tone} ` +
+      `${sy.devBefore.toFixed(2)}→${sy.devAfter.toFixed(2)} (≤${sy.goodTol})`).join('; '));
 
-  // Most of this corpus is already on target, so a ratio over ALL syllables
-  // mostly measures how little there was to fix. The claim worth testing is
-  // about the syllables that were actually wrong.
-  const wrong = measured.filter(sy => sy.shapeBefore > 1.5);
-  const wrongAfter = median(wrong.map(sy => sy.shapeAfter));
-  const wrongBefore = median(wrong.map(sy => sy.shapeBefore));
-  check(`syllables that started off-target (${wrong.length}) end up ≥3× closer` +
-    ` (${wrongBefore.toFixed(2)} → ${wrongAfter.toFixed(2)} ST)`,
-    wrong.length >= 5 && wrongAfter <= wrongBefore / 3);
+  //    And a BAD syllable is actually fixed, not just nudged to the band edge:
+  //    it goes onto the reference line (pitch-correct.js BAD_CORRECTION_MARGIN).
+  const wasBad = measured.filter(sy => sy.verdictBefore === 'bad');
+  const badBefore = median(wasBad.map(sy => sy.devBefore));
+  const badAfter = median(wasBad.map(sy => sy.devAfter));
+  check(`syllables scored bad (${wasBad.length}) end up ≥3× closer ` +
+    `(${badBefore.toFixed(2)} → ${badAfter.toFixed(2)} ST)`,
+    wasBad.length > 0 && badAfter * 3 <= badBefore);
 
-  const shapeStragglers = measured.filter(sy => sy.shapeAfter > 2.0);
-  check('≥90% of syllables within 2 ST of the target shape',
-    shapeStragglers.length <= 0.1 * measured.length,
-    `${shapeStragglers.length}/${measured.length} beyond 2 ST`);
-
-  // 3. Level. Checked on the contour we REQUESTED, not on a Legendre fit of
-  //    the result. The fit's c0 is a least-squares projection over whatever
-  //    frames the tracker happened to voice, so on a T4 whose creaky tail
-  //    drops out it reads ~2 ST high while the audio itself is within a
-  //    hundredth of a semitone of the request (the tracking check above).
-  //    Asserting on the request instead tests the arithmetic that can
-  //    actually be wrong — this is the check that would have caught the
-  //    anchor bug that put whole utterances 7 ST flat — and the tracking
-  //    check carries it the rest of the way to the audio.
-  const levelOff = measured.filter(sy =>
-    Math.abs(12 * (sy.requestedLevel - sy.levelWanted)) > 0.5);
-  check('every corrected syllable is anchored where pitch-correct.js says it is',
-    levelOff.length === 0,
-    levelOff.slice(0, 8).map(sy =>
-      `${sy.token}[${sy.index}] T${sy.tone} off by ` +
-      `${(12 * (sy.requestedLevel - sy.levelWanted)).toFixed(2)} ST`).join('; '));
-
-  // Shape mode's specific promise: the learner's OWN pitch height survives.
-  const shapeMode = measured.filter(sy => sy.mode === 'shape');
-  const drifted = shapeMode.filter(sy =>
-    Math.abs(12 * (sy.requestedLevel - sy.learnerLevel)) > 0.5);
-  check(`shape mode keeps each syllable at the learner's own pitch height (${shapeMode.length} syllables)`,
-    drifted.length === 0,
-    drifted.slice(0, 8).map(sy =>
-      `${sy.token}[${sy.index}] T${sy.tone} moved ` +
-      `${(12 * (sy.requestedLevel - sy.learnerLevel)).toFixed(2)} ST`).join('; '));
-
-  // Register mode's: the syllable is moved ONTO the trusted reference, which
-  // means it is allowed — required, even — to leave the learner's own height.
-  const registerMode = measured.filter(sy => sy.mode === 'register');
-  const movedOff = registerMode.filter(sy =>
-    Math.abs(12 * (sy.requestedLevel - sy.levelWanted)) > 0.5);
-  check(`register mode puts each syllable on the trusted reference (${registerMode.length} syllables)`,
-    movedOff.length === 0);
-
-  check('both anchor modes exercised', shapeMode.length > 0 && registerMode.length > 0,
-    `shape=${shapeMode.length} register=${registerMode.length}`);
+  // 3. Minimal. Good syllables are not moved; corrected ones whose height was
+  //    already inside the band keep it.
+  const keptMoved = kept.filter(sy => Math.abs(sy.recordedMoveSt) > 0.3 || sy.trackErr > 0.5);
+  check(`syllables already scored good are left as recorded (${kept.length})`,
+    keptMoved.length === 0,
+    keptMoved.slice(0, 8).map(sy => `${sy.token}[${sy.index}] moved ${sy.recordedMoveSt.toFixed(2)} ST`).join('; '));
+  const heightFine = measured.filter(sy => sy.heightInside);
+  const heightMoved = heightFine.filter(sy => Math.abs(sy.levelMoveSt) > 1.0);
+  check(`a shape-only fix keeps the learner's own pitch height (${heightFine.length} syllables, ±1 ST)`,
+    heightMoved.length <= 0.05 * Math.max(1, heightFine.length),
+    heightMoved.slice(0, 8).map(sy => `${sy.token}[${sy.index}] T${sy.tone} moved ${sy.levelMoveSt.toFixed(2)} ST`).join('; '));
 
   // 4. Nothing but pitch moved.
   const retimed = clips.filter(c => Math.abs(c.durAfter - c.durBefore) > 0.01);
   check('duration preserved (±10 ms)', retimed.length === 0,
     retimed.map(c => `${c.token} ${c.durBefore.toFixed(3)}→${c.durAfter.toFixed(3)}`).join('; '));
-
   const resampled = clips.filter(c => c.srAfter !== c.srBefore);
   check('sample rate preserved', resampled.length === 0,
     resampled.map(c => `${c.token} ${c.srBefore}→${c.srAfter}`).join('; '));
-
   // PSOLA re-derives its own pulses, so the voiced-frame count wobbles; a
   // collapse is what this guards against, not a wobble.
   const devoiced = clips.filter(c => c.voicedAfter < 0.8 * c.voicedBefore);
   check('voicing preserved (≥80% of voiced frames survive)', devoiced.length === 0,
     devoiced.map(c => `${c.token} ${c.voicedBefore}→${c.voicedAfter}`).join('; '));
 
-  // 5. Verdicts. Reported per syllable and asserted only in aggregate, on
-  //    purpose. Re-scoring the corrected audio re-runs the vowel-core finder,
-  //    which uses harmonicity — and PSOLA perturbs harmonicity, so the core
-  //    lands on a shorter window (38 frames → 25 on one clip here) and the
-  //    re-fitted slope is diluted by a third. A per-syllable no-regression
-  //    assertion would be asserting that the core finder is insensitive to
-  //    resynthesis, which is neither true nor this feature's job. No learner
-  //    ever triggers this path either: an attempt is scored once, from the
-  //    original recording, and the correction is only ever played back.
-  const goodBefore = measured.filter(sy => sy.verdictBefore === 'good').length;
-  const goodAfter = measured.filter(sy => sy.verdictAfter === 'good').length;
-  const regressed = measured.filter(sy => RANK[sy.verdictAfter] < RANK[sy.verdictBefore]);
+  // 5. Verdicts, asserted only in aggregate: re-scoring re-runs the vowel-core
+  //    finder, which PSOLA's harmonicity changes can move (see fitOverWindow).
+  const all = [...measured, ...kept];
+  const goodBefore = all.filter(sy => sy.verdictBefore === 'good').length;
+  const goodAfter = all.filter(sy => sy.verdictAfter === 'good').length;
+  const regressed = all.filter(sy => RANK[sy.verdictAfter] < RANK[sy.verdictBefore]);
   console.log(`      (re-scoring the corrected audio: ${goodBefore} → ${goodAfter} 'good',` +
-    ` ${regressed.length} individually lower — see note in source)`);
-  check(`'good' count does not fall on re-scoring (${goodBefore} → ${goodAfter} of ${measured.length})`,
-    goodAfter >= goodBefore);
+    ` ${regressed.length} individually lower)`);
+  check(`'good' count rises on re-scoring (${goodBefore} → ${goodAfter} of ${all.length})`,
+    goodAfter > goodBefore);
 
   console.log('='.repeat(70));
   console.log(`Result: ${pass} passed, ${fail} failed`);

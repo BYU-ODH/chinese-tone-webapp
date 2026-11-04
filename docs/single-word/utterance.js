@@ -25,6 +25,7 @@ import { prepUtterance, extractSyllableFeatures } from './features.js';
 import { segmentSyllablesGuided } from './segmentation.js';
 import { classify } from './classifier.js';
 import { buildReferences, matchUtterance } from './tone-match.js';
+import { explainMatch } from './feedback.js';
 
 /**
  * @param {object} analysis      Praat analysis struct (see praat-analysis.js)
@@ -175,12 +176,25 @@ export function scoreUtterance (syllables, surfaceTones, acceptedTones = null, o
     const m = matches[i];
     const matchedTone = m ? m.ref.tone : surfaceTones[i];
     const cls = classify(matchedTone, f);
+    // The tip is read off the same match that set the verdict and drew the
+    // line, so the three cannot disagree (feedback.js). Other tones are
+    // compared at the phrase's shared shift — the register it was judged at.
+    const why = explainMatch(f, m, {
+      targetTone: matchedTone,
+      acceptedTones: ((acceptedTones && acceptedTones[i]) || [surfaceTones[i]]),
+      shift,
+      classified: cls
+    });
     return {
       verdict: m ? m.verdict : 'uncertain',
       matchedTone,
-      diagnostic: (m && m.verdict === 'good') ? null : cls.diagnostic,
+      diagnostic: why.message,
+      problem: why.kind,
+      heardTone: why.heardTone,
       // Geometry's own numbers, for the display and for analysis.
       rms: m ? m.rms : null,
+      heightOffset: m ? m.heightOffset : null,
+      shapeRms: m ? m.shapeRms : null,
       shift: m ? m.shift : null,
       durationRatio: m ? m.durationRatio : null,
       durationOk: m ? m.durationOk : null,

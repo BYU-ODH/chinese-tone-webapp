@@ -179,7 +179,7 @@ export const PHRASES = [
     id: 'wo-ye-hen-gao-xing',
     hanzi: '我也很高兴',
     gloss: "I'm glad too",
-    note: 'The phrase our collaborators ruled on: 很 must rise, 我 may go either way.',
+    note: 'The phrase our collaborators ruled on: 也 must rise, 很 stays low, 我 may go either way.',
     syllables: [
       { pinyin: 'wǒ', altPinyin: 'wó', base: 'wo', tone: 3 },
       { pinyin: 'yě', surfacePinyin: 'yé', base: 'ye', tone: 3 },

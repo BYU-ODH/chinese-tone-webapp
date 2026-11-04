@@ -17,6 +17,19 @@ export const VERDICT_LABEL = {
   neutral: 'light'
 };
 
+/**
+ * The chip label for one syllable's verdict. A 'close' whose only miss is
+ * height (feedback.js) is the right tone pitched a little high or low, and is
+ * labelled as such rather than "Almost" — native testers read "Almost" on a
+ * correct tone as "you said it wrong". The verdict itself is unchanged, so what
+ * counts as passing is still decided by the host.
+ */
+export function labelFor (v) {
+  if (!v) return '';
+  if (v.verdict === 'close' && v.problem === 'height') return 'Right tone';
+  return VERDICT_LABEL[v.verdict] || '';
+}
+
 export const UNCERTAIN_REASON_TEXT = {
   'no-voice': "I didn't hear your voice clearly. Try again, a bit louder.",
   'too-short-voiced': 'Hold the button a little longer while you speak.',
@@ -127,6 +140,14 @@ export function buildAttemptDetail (
         bestTone: v ? v.bestTone : null,
         scores: v ? v.scores : null,
         diagnostic: v ? v.diagnostic : null,
+        // Why it missed, and the geometry behind the verdict, so a report like
+        // "the line was level but marked Almost" can be diagnosed from the log.
+        problem: v && v.problem !== undefined ? v.problem : null,
+        heardTone: v && v.heardTone !== undefined ? v.heardTone : null,
+        rms: v && v.rms !== undefined ? v.rms : null,
+        heightOffset: v && v.heightOffset !== undefined ? v.heightOffset : null,
+        shapeRms: v && v.shapeRms !== undefined ? v.shapeRms : null,
+        shift: v && v.shift !== undefined ? v.shift : null,
         coefs: f && f.voiced ? f.coefs : null
       };
     }),

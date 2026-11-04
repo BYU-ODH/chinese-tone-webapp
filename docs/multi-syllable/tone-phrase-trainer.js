@@ -129,12 +129,12 @@ import {
   extractUtteranceFeatures, scoreUtterance, commitUtteranceToNormalizer
 } from '../single-word/utterance.js';
 import { renderUtterance } from '../single-word/viz.js';
-import { buildCorrectedPitchPoints } from '../single-word/pitch-correct.js';
+import { buildCorrectedPitchPoints, allScoredGood } from '../single-word/pitch-correct.js';
 import { loadTargets } from '../single-word/targets.js';
 import { buildReferences } from '../single-word/tone-match.js';
 import { PHRASES, spokenPinyin, isSandhi, acceptedFor, isOptional } from './phrases.js';
 import {
-  VERDICT_LABEL, UNCERTAIN_REASON_TEXT, aggregate, summaryHtml,
+  VERDICT_LABEL, labelFor, UNCERTAIN_REASON_TEXT, aggregate, summaryHtml,
   buildAttemptDetail, escapeHtml
 } from './result.js';
 import { COMPONENT_CSS } from './styles.js';
@@ -606,25 +606,21 @@ export class TonePhraseTrainer extends HTMLElement {
     // the pitch points are computed now — the resynthesis itself is deferred
     // to the first click (see playCorrected), so an attempt nobody asks to
     // hear costs nothing.
-    // Corrected toward the realization each syllable was SCORED against, not
-    // blindly toward the displayed surface tone. They differ only where
-    // sandhi leaves a position genuinely optional (a 3-long T3 run's first
-    // syllable, which may be produced as T3 or T2 — see sandhi.js), and
-    // there the difference matters: a learner who produced the accepted
-    // alternative and was marked correct for it must not then hear their
-    // correct production "corrected" into the other form.
-    // The matched REFERENCE, not just the matched tone: where a tone carries
-    // more than one accepted realization (T3's dipping third and half-third),
-    // correcting toward the other one would rewrite a learner's correct
-    // production into a different correct production.
-    const correctionTargets = phrase.syllables.map((_s, i) =>
-      (matches[i] && matches[i].ref) || this._refFor(phrase, i));
+    // Corrected against the MATCH each syllable was scored with — its matched
+    // realization, at the shift it was drawn at — not toward the displayed
+    // surface tone. Where sandhi leaves a position optional (a 3-long T3 run's
+    // first syllable) or a tone has two accepted shapes (T3's dipping third and
+    // half-third), a learner who produced the accepted alternative must not
+    // hear it "corrected" into the other form. Syllables already scored good
+    // are left exactly as recorded (pitch-correct.js).
     this._correction =
-      buildCorrectedPitchPoints(analysis, res, correctionTargets, this._normalizer);
+      buildCorrectedPitchPoints(analysis, res, matches, this._normalizer);
     this._correctedWavBlob = null;
     this._correctionPromise = null;
     this._enableCorrectedPlayback(!!this._correction && !!this._lastWavBlob);
-    this._els.playFixed.textContent = 'Play your corrected voice';
+    this._els.playFixed.textContent = allScoredGood(matches)
+      ? 'Already on target — nothing to correct'
+      : 'Play your corrected voice';
 
     // Register update happens once, after the whole utterance is scored,
     // labelled with the tone actually produced rather than the displayed
@@ -816,7 +812,7 @@ export class TonePhraseTrainer extends HTMLElement {
     const neutral = surfaceTone === 0;
     const cls = neutral ? 'neutral' : (verdict ? verdict.verdict : 'idle');
     const label = verdict
-      ? (VERDICT_LABEL[verdict.verdict] || '')
+      ? labelFor(verdict)
       : (neutral ? VERDICT_LABEL.neutral : '');
 
     let html = `<div class="chip ${cls}">`;

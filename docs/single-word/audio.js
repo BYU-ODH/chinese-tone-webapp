@@ -48,6 +48,28 @@ class RecorderProcessor extends AudioWorkletProcessor {
 registerProcessor('recorder-processor', RecorderProcessor);
 `;
 
+/*
+ * How long capture continues after the learner releases the button, seconds.
+ *
+ * Releasing a beat early — before the last syllable has finished — is an
+ * ordinary push-and-hold slip, and audio after a stopped capture does not
+ * exist for anything downstream to recover. So capture runs on past release
+ * and the analysis decides where speech ended: features.js works only from
+ * frames with a pitch, and findSpeechSpan trims trailing silence and breath.
+ * 50 ms is the margin for a slightly early release, settled by trying
+ * 250 ms (the figure EVALUATION_PLAN.md §4 proposed), 150 ms and 100 ms in
+ * use; all three felt too long.
+ *
+ * The tail is no longer cut to remove the release click. The click is a short
+ * aperiodic transient, so it never enters the voiced frames that are scored;
+ * cutting it meant cutting a fixed 100 ms of whatever preceded it, which was
+ * the end of the word whenever the learner released on time.
+ */
+const POST_ROLL_SEC = 0.05;
+
+/* Fade at the very end of the clip so the cut doesn't itself click on playback. */
+const END_FADE_SEC = 0.010;
+
 export async function createRecorder ({
   echoCancellation = false,
   noiseSuppression = false,
@@ -97,6 +119,7 @@ export async function createRecorder ({
   /** @type {Float32Array[]} */
   let chunks = [];
   let recording = false;
+  let stopping = false;
   let startTime = 0;
 
   recorder.port.onmessage = (e) => {
@@ -106,6 +129,9 @@ export async function createRecorder ({
   };
 
   function start () {
+    // A press during the post-roll of the previous take is ignored rather
+    // than allowed to reset the buffer that stop() is still filling.
+    if (stopping) return;
     chunks = [];
     recording = true;
     startTime = audioCtx.currentTime;
@@ -113,16 +139,22 @@ export async function createRecorder ({
   }
 
   async function stop () {
-    if (!recording) {
+    if (!recording || stopping) {
       return { wav: null, sampleRate: audioCtx.sampleRate, durationSec: 0 };
     }
-    recording = false;
-    recorder.port.postMessage({ type: 'stop' });
 
-    // Drain: wait long enough to (a) collect in-flight messages and (b)
-    // capture the tail we'd otherwise have to truncate. AudioWorklet
-    // posts at ~128-sample granularity (~3 ms), so 60 ms is generous.
-    await new Promise(r => setTimeout(r, 60));
+    // Keep capturing past release (POST_ROLL_SEC), then stop the worklet
+    // and drain the messages still in flight. AudioWorklet posts at
+    // ~128-sample granularity (~3 ms), so 60 ms of drain is generous.
+    stopping = true;
+    try {
+      await new Promise(r => setTimeout(r, POST_ROLL_SEC * 1000));
+      recorder.port.postMessage({ type: 'stop' });
+      await new Promise(r => setTimeout(r, 60));
+    } finally {
+      recording = false;
+      stopping = false;
+    }
 
     const sampleRate = audioCtx.sampleRate;
     const total = chunks.reduce((n, c) => n + c.length, 0);
@@ -134,18 +166,20 @@ export async function createRecorder ({
     }
     chunks = [];
 
-    // Trim transients: trackpad/key click on press and release leaks into
-    // the mic. 80 ms off the head covers the press click; 100 ms off the
-    // tail covers release + a typical lift-off motion. If the recording
-    // is too short for that, return null and let the caller prompt for
-    // another try.
+    // Trim the press transient: the trackpad/key click on press leaks into
+    // the mic, and 80 ms off the head covers it. The tail is kept whole
+    // (see POST_ROLL_SEC). If the recording is too short, return null and
+    // let the caller prompt for another try.
     const trimHead = Math.round(0.080 * sampleRate);
-    const trimTail = Math.round(0.100 * sampleRate);
-    const usable = total - trimHead - trimTail;
+    const usable = total - trimHead;
     if (usable < Math.round(0.100 * sampleRate)) {
       return { wav: null, sampleRate, durationSec: total / sampleRate };
     }
     const samples = all.subarray(trimHead, trimHead + usable);
+    const fade = Math.min(samples.length, Math.round(END_FADE_SEC * sampleRate));
+    for (let i = 0; i < fade; i++) {
+      samples[samples.length - 1 - i] *= i / fade;
+    }
     const wav = encodeWav(samples, sampleRate);
     return { wav, sampleRate, durationSec: usable / sampleRate, samples };
   }

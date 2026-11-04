@@ -11,7 +11,9 @@
  */
 
 import { scoreUtterance } from './docs/single-word/utterance.js';
-import { buildReferences, matchSyllable } from './docs/single-word/tone-match.js';
+import {
+  buildReferences, matchSyllable, SYLLABLE_SLACK_ST, MAX_SHIFT_ST
+} from './docs/single-word/tone-match.js';
 
 let failures = 0;
 function check (cond, msg) {
@@ -152,6 +154,34 @@ section('one register shift for the whole utterance');
   const { verdicts } = scoreUtterance(flat, [1, 3]);
   check(verdicts.filter(v => v.verdict === 'good').length <= 1,
     'saying a T1+T3 phrase on one flat pitch cannot score good on both');
+}
+
+/* ------------------------------------------------------------------ */
+section('natural height differences between syllables are forgiven (the 中国 report)');
+
+{
+  // Both syllables perfectly shaped, but 中 sits 2 ST high and 国 2 ST low —
+  // the shared shift can split the difference, not remove it.
+  const t1 = buildReferences(1)[0];
+  const t2 = buildReferences(2)[0];
+  const phrase = [
+    { ...feats([t1.coefs[0] + 2, ...t1.coefs.slice(1)], t1.dur), registerTrusted: true },
+    { ...feats([t2.coefs[0] - 2, ...t2.coefs.slice(1)], t2.dur), registerTrusted: true }
+  ];
+  const strict = scoreUtterance(phrase, [1, 2], null, { syllableSlack: 0 });
+  check(strict.verdicts.some(v => v.verdict !== 'good'),
+    'with no per-syllable slack, one shared shift leaves a syllable marked down');
+  const shipped = scoreUtterance(phrase, [1, 2]);
+  check(shipped.verdicts.every(v => v.verdict === 'good'),
+    `with SYLLABLE_SLACK_ST (${SYLLABLE_SLACK_ST}) both syllables score good`);
+}
+{
+  // Slack widens height between syllables only — never the ±MAX_SHIFT_ST bound
+  // that stops a tone sliding onto another.
+  const t2 = buildReferences(2)[0];
+  const alone = scoreUtterance([{ ...feats(t2.coefs, t2.dur), registerTrusted: true }], [3]);
+  check(Math.abs(alone.matches[0].shift) <= MAX_SHIFT_ST + 1e-9,
+    'a one-syllable utterance never shifts past the global bound');
 }
 
 /* ------------------------------------------------------------------ */

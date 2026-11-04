@@ -209,8 +209,14 @@ function solveLinear (A, b) {
  * Fit Legendre polynomial of given order to (times, values) by least squares.
  * Times are mapped to [-1, 1] over the span of the input.
  * Handles non-uniform sampling (i.e., unvoiced gaps in the middle).
+ *
+ * `penalty` (frames-equivalent, ≥ 0) is a ridge penalty on the bend terms
+ * (order ≥ 2) only; level and slope are fitted freely. It is added to the
+ * normal equations' diagonal, where the data contributes ~N/(2m+1) for P_m,
+ * so it shrinks c2/c3 hard on a short vowel and barely at all on a long one,
+ * and shrinks c3 (the S-bend) more than c2. See CURVATURE_PENALTY.
  */
-export function legendreFit (times, values, order = 3) {
+export function legendreFit (times, values, order = 3, penalty = 0) {
   const N = values.length;
   const k = order + 1;
   if (N < k) return new Array(k).fill(0);
@@ -231,8 +237,24 @@ export function legendreFit (times, values, order = 3) {
       for (let n = 0; n < k; n++) ATA[m][n] += b[m] * b[n];
     }
   }
+  if (penalty > 0) for (let m = 2; m < k; m++) ATA[m][m] += penalty;
   return solveLinear(ATA, ATy);
 }
+
+/*
+ * Ridge penalty on the fitted contour's bend terms (c2, c3) — what keeps a
+ * short or jittery vowel from being drawn, and scored, as a wave. Frames are
+ * 5 ms apart but Praat's analysis window is several times that, so a vowel
+ * core holds far fewer independent pitch measurements than frames, and an
+ * unpenalized cubic spends its two bends on that correlated jitter.
+ *
+ * 0 = unpenalized (the fit the shipped tolerances were measured against).
+ * Experimental; setCurvaturePenalty() exists so the evaluation scripts can
+ * sweep it over identical audio.
+ */
+export const CURVATURE_PENALTY = 0;
+let curvaturePenalty = CURVATURE_PENALTY;
+export function setCurvaturePenalty (x) { curvaturePenalty = x; }
 
 /* ------------------------------------------------------------------ */
 /*  Top-level feature extraction                                       */
@@ -424,7 +446,7 @@ export function extractSyllableFeatures (prep, span, normalizer) {
   const smoothed = movingAverage(coreSemitones, 3);
 
   // Fit Legendre polynomials over the vowel nucleus.
-  const coefs = legendreFit(coreTimes, smoothed, 3);
+  const coefs = legendreFit(coreTimes, smoothed, 3, curvaturePenalty);
 
   // Safety valve: a trusted reference can still be wrong for this
   // utterance (octave-tracking error, or the reference itself is off).
