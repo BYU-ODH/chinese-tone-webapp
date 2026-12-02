@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Dashboard — {{ site_name }}{% endblock %}
+{% block title %}Dashboard — {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="split">
@@ -40,4 +40,8 @@
     {% include "partials/lesson_path.html" %}
   </div>
 </div>
+
+{% if stats and stats.has_data %}
+  {% include "partials/overall_panel.html" %}
+{% endif %}
 {% endblock %}

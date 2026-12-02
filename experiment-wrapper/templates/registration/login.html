@@ -1,31 +1,27 @@
 {% extends "base.html" %}
-{% block title %}Login — {{ site_name }}{% endblock %}
+{% block title %}Login — {{ app_name }}{% endblock %}
 
 {% block content %}
-<div style="max-width:520px;margin:80px auto 0">
-  <h1 class="page__title" style="text-align:center">Login to Your Account</h1>
+<div class="login">
+  <h1 class="login__title">Login to Your Account</h1>
 
-  <form method="post" class="stack" style="margin-top:48px;gap:24px">
+  <form method="post" class="login__form">
     {% csrf_token %}
     {% if form.errors %}
-      <p style="color:var(--red-soft);font-size:18px;margin:0">
-        That username and password didn't match. Please try again.
-      </p>
+      <p class="login__error">That username and password didn't match. Please try again.</p>
     {% endif %}
 
-    <label style="display:flex;flex-direction:column;gap:8px;font-size:20px">
+    <label class="field">
       Username or email
-      <input type="text" name="username" autocomplete="username" required autofocus
-             style="font:inherit;padding:16px 24px;border:1px solid #000;border-radius:var(--radius-pill)">
+      <input type="text" name="username" autocomplete="username" required autofocus>
     </label>
 
-    <label style="display:flex;flex-direction:column;gap:8px;font-size:20px">
+    <label class="field">
       Password
-      <input type="password" name="password" autocomplete="current-password" required
-             style="font:inherit;padding:16px 24px;border:1px solid #000;border-radius:var(--radius-pill)">
+      <input type="password" name="password" autocomplete="current-password" required>
     </label>
 
-    <button class="btn btn--lg btn--block" type="submit">Login</button>
+    <button class="btn login__submit" type="submit">Login</button>
     <input type="hidden" name="next" value="{{ next }}">
   </form>
 </div>

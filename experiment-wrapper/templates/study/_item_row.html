@@ -1,0 +1,16 @@
+<details class="wordrow" style="--pass:{{ row.color }}">
+  <summary class="wordrow__line">
+    <span class="dot" style="background:{{ row.color }}"></span>
+    <span class="itemrow__hanzi">{{ row.item.hanzi }}</span>
+    <span>{{ row.pinyin }}</span>
+    <span>{{ row.item.gloss }}</span>
+  </summary>
+  <div class="wordrow__more">
+    <span>
+      {% if row.pct is None %}Not practised yet{% else %}Pass percentage: {{ row.pct }}%{% endif %}
+    </span>
+    <button class="wordrow__practice" type="button" data-practice-item="{{ row.item.id }}">
+      Practice <span aria-hidden="true">›</span>
+    </button>
+  </div>
+</details>

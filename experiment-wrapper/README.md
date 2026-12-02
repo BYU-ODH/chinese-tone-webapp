@@ -1,10 +1,11 @@
 # Tone Tiger — experiment wrapper
 
 Django app that wraps the repo's existing multi-syllable tone trainer for a
-pre/post-test learning-outcomes study. Design source: the second row of frames
-in the [Chinese Tones Figma file](https://www.figma.com/design/m5twcRMeQzUcdot9YusNGC/Chinese-Tones?node-id=0-1)
-(`Landing Page` … `Frame 82`). Plan and model rationale live in
-[`../EXPERIMENT_APP_PLAN.md`](../EXPERIMENT_APP_PLAN.md).
+pre/post-test learning-outcomes study. Design source: the **Ready for Dev**
+section of the [Chinese Tones Figma file](https://www.figma.com/design/m5twcRMeQzUcdot9YusNGC/Chinese-Tones?node-id=947-3203)
+(node `947:3203`). Plan and model rationale live in
+[`../EXPERIMENT_APP_PLAN.md`](../EXPERIMENT_APP_PLAN.md), section 9 for the
+Ready-for-Dev pass.
 
 ## What this app does and does not do
 
@@ -60,16 +61,51 @@ Server deployment (Podman, Apache, pull-based deploys) is in [`DEPLOY.md`](DEPLO
 component (`curriculum/pinyin.py`) — `base`, `tone` and `surfaceTones` are
 untouched, so hiding the answer never changes the grading.
 
+## Pages
+
+| Route | Figma frame | |
+|---|---|---|
+| `/` | Landing Page | |
+| `/accounts/login/` | Login Page | |
+| `/dashboard/` | Home/Dashboard | Includes the overall-statistics panel |
+| `/lessons/<slug>/` | Today's Lesson | |
+| `/sessions/<uuid>/` | Frame 129, 130 | No app-bar links while practising |
+| `/sessions/<uuid>/done/` | Frame 133 | |
+| `/sessions/<uuid>/summary/` | Frame 134 | `?partial=1` returns the body for the Stats pop-up (Frame 135) |
+| `/history/` | Frame 136, 135 | "Stats" in the app bar |
+| `/words/` | Frame 146 | All Words & All Sentences; `?sort=lesson\|weakest\|recent` |
+| pop-up | Frame 145, 147 | Single-item practice: any `data-practice-item="<id>"` opens it (`static/js/item-practice.js`) |
+
+**Extra practice.** The pop-up saves its tries as a `SessionMode.EXTRA`
+session with a `focus_item`, and it has no attempt limit. These tries count
+toward an item's pass percentage on All Words. They never count toward a
+lesson's score, coins, completion, or the lesson statistics
+(`practice/stats.py`).
+
+**Word blocks.** The component draws each word as one block, with one header
+cell and one plot panel per word. It reads the word boundaries from
+`phrase.words` (syllable count per word):
+- a vocabulary item is one word;
+- for a sentence, the boundaries come from the spaces in its authored pinyin
+  (`Item.pinyin_override`, e.g. `Nǐ jiào shénme míngzi?` → `[1, 1, 2, 2]`).
+
+The bands are drawn in one neutral teal and the learner's line in black.
+Green, yellow and red always mean a verdict, never a tone.
+
+**Native voice.** Upload a recording to an item's `reference_audio` in the
+admin, and the practice card shows **Play native voice** for that item. Items
+without a recording show no button.
+
 ## Known gaps
 
-- **"Correct your voice" is not implemented.** It needs per-item reference
-  audio; `Item.reference_audio` exists but is empty. `tone_perfect/` covers
-  single syllables only, so the Lesson 2 sentences have no native recordings.
+- **No native recordings yet.** Every `Item.reference_audio` is empty, so
+  **Play native voice** never appears. ("Correct your voice" plays the
+  learner's own recording with the pitch corrected, and needs no reference.)
 - **Calibration does not persist yet.** `SpeakerCalibration` and the
   rehydration hook in `static/js/practice.js` are in place, but
   `SpeakerNormalizer` has no `toJSON`/`fromJSON`, so nothing is stored.
-- **Neutral tone is a live engine blocker.** `classify(0, …)` returns
-  `targetScore: undefined`, which poisons the guided DP to `NaN`. Lesson 2
-  contains 呢, 什么 and 名字. See `../PLAN.md`, divergence 5.
+- **The "Learn ▾" menu's contents aren't in the Figma file.** It lists every
+  lesson on the learner's path (locked ones greyed out), then All Words &
+  Sentences.
 - Coin economy (gold = passed first try, silver = passed on retry) is a
   placeholder reading of the two coin counts in the Figma summary.

@@ -133,14 +133,21 @@ function fillTube (ctx, curve, radius, w, h, color, alpha) {
 /**
  * The target: a 'close' tube, a 'good' tube inside it, and the reference
  * contour itself as a dashed guideline down the middle.
+ *
+ * Coloured by tone unless the caller passes a `palette` ({ band, guide }): the
+ * phrase trainer draws every band in one neutral colour, because its verdicts
+ * are green/yellow/red and a tone-coloured band would read as a verdict.
  */
-function drawBand (ctx, ref, w, h) {
-  const color = TONE_COLORS[ref.tone] || '#94a3b8';
-  fillTube(ctx, ref.curve, ref.tolerance.close, w, h, color, 0.10);
-  fillTube(ctx, ref.curve, ref.tolerance.good, w, h, color, 0.20);
+function drawBand (ctx, ref, w, h, palette) {
+  const color = (palette && palette.band) || TONE_COLORS[ref.tone] || '#94a3b8';
+  // A single neutral colour carries no tone identity, so it can afford to be
+  // solid; the tone colours stay pale so the contour on top stays legible.
+  const [closeAlpha, goodAlpha] = palette ? [0.45, 1] : [0.10, 0.20];
+  fillTube(ctx, ref.curve, ref.tolerance.close, w, h, color, closeAlpha);
+  fillTube(ctx, ref.curve, ref.tolerance.good, w, h, color, goodAlpha);
 
   ctx.save();
-  ctx.strokeStyle = color;
+  ctx.strokeStyle = (palette && palette.guide) || color;
   ctx.globalAlpha = 0.55;
   ctx.lineWidth = 2;
   ctx.setLineDash([4, 4]);
@@ -206,14 +213,15 @@ function drawScoredContour (ctx, curve, shift, w, h) {
  *     idle/unvoiced. Supplies the contour's vertical shift.
  *   @param {object|null} entry.features extractSyllableFeatures() struct; its
  *     `coefs` are the fit that gets drawn.
+ * @param {object} [palette]  { band, guide } colours replacing the tone colours
  */
-export function renderSyllable (canvas, entry) {
+export function renderSyllable (canvas, entry, palette = null) {
   const { ctx, w, h } = setupCanvas(canvas);
   ctx.clearRect(0, 0, w, h);
   drawAxes(ctx, w, h);
 
   const ref = entry && entry.ref;
-  if (ref) drawBand(ctx, ref, w, h);
+  if (ref) drawBand(ctx, ref, w, h, palette);
 
   const features = entry && entry.features;
   if (features && features.voiced && Array.isArray(features.coefs)) {
@@ -251,11 +259,12 @@ export function renderTargetOnly (canvas, ref) {
  *
  * @param {HTMLElement} container  emptied/reused; gets one <canvas> per entry
  * @param {Array<object|null>} entries  renderSyllable entries, in syllable order
+ * @param {object} [palette]  passed through to renderSyllable
  * @returns {HTMLCanvasElement[]} the canvases, in order
  */
-export function renderUtterance (container, entries) {
+export function renderUtterance (container, entries, palette = null) {
   const canvases = ensureCanvases(container, entries.length);
-  entries.forEach((e, i) => renderSyllable(canvases[i], e));
+  entries.forEach((e, i) => renderSyllable(canvases[i], e, palette));
   return canvases;
 }
 

@@ -1,0 +1,19 @@
+{# Dashboard "Your Account — Overall Statistics" (Figma Home/Dashboard). Needs `stats`. #}
+<section class="panel overall">
+  <div class="overall__title">
+    <p class="card__eyebrow">Your Account</p>
+    <p class="overall__name">Overall Statistics</p>
+  </div>
+  <div class="stat-row overall__stats">
+    <div class="stat"><span class="stat__label">Avg Score</span><span class="stat__value">{{ stats.score_pct }}%</span></div>
+    <div class="stat"><span class="stat__label">Avg Results</span><span class="stat__value">{{ stats.passed }}/{{ stats.total }}</span></div>
+    <div class="stat"><span class="stat__label">Avg Time Per Lesson</span><span class="stat__value">{{ stats.time_display }}</span></div>
+  </div>
+  <div class="overall__pie">
+    {% include "partials/pie.html" with donut=stats.donut pie_labels=stats.pie_labels mix=stats.mix %}
+    {% include "partials/legend.html" with mix=stats.mix %}
+  </div>
+  <div class="overall__bars">
+    {% for row in stats.tone_rows %}{% include "partials/tone_bar.html" %}{% endfor %}
+  </div>
+</section>

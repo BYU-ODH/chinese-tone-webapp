@@ -1,0 +1,8 @@
+<div class="legend">
+  {% for slice in mix %}
+    <div class="legend__row">
+      <span class="dot" style="background:{{ slice.color }}"></span>
+      <span>{{ slice.label }}</span>
+    </div>
+  {% endfor %}
+</div>

@@ -42,3 +42,38 @@ def phrase_without_tone_marks(phrase):
         for syllable in phrase.get("syllables", [])
     ]
     return out
+
+
+def _letters(text):
+    """Lower-case, tone marks and anything but letters removed: 'Shénme?' -> 'shenme'."""
+    return "".join(ch for ch in strip_tone_marks(text or "").lower() if ch.isalpha())
+
+
+def word_lengths(pinyin_text, syllables):
+    """
+    Syllable count per word, read off authored pinyin whose spaces mark the
+    word boundaries ('Nǐ jiào shénme míngzi?' over nǐ·jiào·shén·me·míng·zi ->
+    [1, 1, 2, 2]). The component draws each word as one block from this.
+
+    Matched letters-only and tone-mark-blind, so punctuation, capitals and a
+    mistyped tone mark in the authored string don't break it. Returns None
+    when the words and syllables don't line up, and the caller falls back to
+    one word per syllable.
+    """
+    words = [_letters(w) for w in (pinyin_text or "").split()]
+    words = [w for w in words if w]
+    sylls = [_letters(s) for s in syllables]
+    lengths = []
+    i = 0
+    for word in words:
+        joined = ""
+        start = i
+        while i < len(sylls) and len(joined) < len(word):
+            joined += sylls[i]
+            i += 1
+        if joined != word:
+            return None
+        lengths.append(i - start)
+    if i != len(sylls) or not lengths:
+        return None
+    return lengths

@@ -14,6 +14,8 @@ are real columns and not a runtime call.
 
 from django.db import models
 
+from .pinyin import word_lengths
+
 
 class Course(models.Model):
     name = models.CharField(max_length=120)
@@ -126,6 +128,15 @@ class Item(models.Model):
         }
         if self.note:
             phrase["note"] = self.note
+        # Word boundaries, so the component draws 什么 as one block. A
+        # vocabulary item is one word; a sentence's come from its authored
+        # pinyin. Omitted when they can't be worked out (one word per syllable).
+        if self.kind == self.Kind.WORD:
+            words = [len(syllables)] if syllables else None
+        else:
+            words = word_lengths(self.pinyin_override, [s["pinyin"] for s in syllables])
+        if words and len(words) < len(syllables):
+            phrase["words"] = words
         # acceptedTones is present ONLY when some position is genuinely optional
         # (a 3-long T3 run's first syllable), matching phrases.js.
         if has_optional:

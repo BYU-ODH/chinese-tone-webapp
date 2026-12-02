@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}All words — {{ app_name }}{% endblock %}
+
+{% comment %}
+Figma Frame 146. Every word and sentence in the learner's open lessons, with a
+dot coloured by pass percentage. Clicking a row opens it to show the
+percentage and a Practice link (Frame 147: single-item practice pop-up).
+{% endcomment %}
+
+{% block content %}
+<div class="allitems">
+  <section class="allitems__words">
+    <div class="allitems__head">
+      <h1 class="page__title">All Words</h1>
+      <form method="get" class="sortby">
+        <label>Sort by
+          <select name="sort" onchange="this.form.submit()">
+            {% for key, label in sorts.items %}
+              <option value="{{ key }}" {% if key == sort %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <noscript><button type="submit">Sort</button></noscript>
+      </form>
+    </div>
+    <div class="panel allitems__panel">
+      {% for row in words %}
+        {% include "study/_item_row.html" %}
+      {% empty %}
+        <p class="muted">No words yet.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="allitems__sentences">
+    <div class="allitems__head"><h1 class="page__title">All Sentences</h1></div>
+    <div class="panel allitems__panel">
+      {% for row in sentences %}
+        {% include "study/_item_row.html" %}
+      {% empty %}
+        <p class="muted">No sentences yet.</p>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

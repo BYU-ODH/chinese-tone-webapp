@@ -1,0 +1,7 @@
+{# Verdict pie with each slice's percentage inside it (Figma). Needs donut, pie_labels. #}
+<div class="pie" style="background:conic-gradient({{ donut }})" role="img"
+     aria-label="{% for slice in mix %}{{ slice.label }} {{ slice.pct }}%{% if not forloop.last %}, {% endif %}{% endfor %}">
+  {% for label in pie_labels %}
+    <span class="pie__label" style="left:{{ label.left }}%;top:{{ label.top }}%">{{ label.pct }}%</span>
+  {% endfor %}
+</div>
