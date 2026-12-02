@@ -1,0 +1,22 @@
+# Build-context ignore file for deploy/deploy.sh, which passes it with
+# --ignorefile. The context is the repo root, whose untracked research data
+# (tone_perfect/, ToneAudio_*/, audio zips, TTS output) must never enter the
+# image. So: ignore everything, then allow only what the image needs.
+*
+!docs/
+!experiment-wrapper/
+
+# Per-environment state (bind-mounted at runtime)
+experiment-wrapper/.env
+experiment-wrapper/config/secret_settings.py
+experiment-wrapper/db.sqlite3*
+experiment-wrapper/data/
+experiment-wrapper/media/
+experiment-wrapper/staticfiles/
+experiment-wrapper/var/
+
+experiment-wrapper/.venv/
+experiment-wrapper/static/_preview/
+**/__pycache__/
+**/*.pyc
+**/.DS_Store

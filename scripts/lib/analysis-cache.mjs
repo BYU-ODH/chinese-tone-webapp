@@ -49,7 +49,7 @@ export function readClip (path) {
     ? execFileSync('ffmpeg', ['-v', 'error', '-i', path, ...M4A_DECODE, '-'], { maxBuffer: 1 << 28 })
     : readFileSync(path);
   const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-  return { ab, name: m4a ? '/tmp/clip.wav' : '/tmp/clip.mp3' };
+  return { ab, name: m4a || /\.wav$/i.test(path) ? '/tmp/clip.wav' : '/tmp/clip.mp3' };
 }
 
 /** Analyze one clip: { analysis } or { failed: reason }. */
@@ -84,12 +84,13 @@ export function analysisFingerprint () {
   return fingerprintMemo;
 }
 
-export const cachePathFor = dir => join(ROOT, '.tone-cache', `analysis-${basename(dir)}.json`);
+/* Named after the corpus folder unless the caller names it (a folder called
+ * "hf" says nothing about what is in it). */
+export const cachePathFor = (dir, name = basename(dir)) => join(ROOT, '.tone-cache', `analysis-${name}.json`);
 
 const fileKey = path => { const s = statSync(path); return { size: s.size, mtimeMs: s.mtimeMs }; };
 
-function loadCache (dir, refresh, log) {
-  const path = cachePathFor(dir);
+function loadCache (path, refresh, log) {
   const empty = { fingerprint: analysisFingerprint(), entries: {} };
   if (refresh || process.env.TONEAUDIO_CACHE === '0' || !existsSync(path)) return empty;
   const cached = JSON.parse(readFileSync(path, 'utf8'));
@@ -102,8 +103,7 @@ function loadCache (dir, refresh, log) {
 
 /* Written to a temp file and renamed, so an interrupted run never leaves a
  * truncated cache behind. */
-function saveCache (dir, cache) {
-  const path = cachePathFor(dir);
+function saveCache (path, dir, cache) {
   mkdirSync(dirname(path), { recursive: true });
   const tmp = `${path}.${process.pid}.tmp`;
   writeFileSync(tmp, JSON.stringify({ ...cache, dir, updatedAt: new Date().toISOString() }));
@@ -144,10 +144,12 @@ async function analyzeParallel (paths, jobs, log) {
  * Raw Praat analyses for `paths` (all inside `dir`), from the drop's cache
  * where still valid, otherwise analyzed (in parallel with jobs > 1) and added
  * to it. refresh: ignore what is cached and re-analyze (then rewrite it).
+ * cacheName: the cache file's name, if the folder's own name is not one.
  * Returns Map path → { analysis } | { failed }.
  */
-export async function analyzeClips (dir, paths, { jobs = 1, refresh = false, log = () => {} } = {}) {
-  const cache = loadCache(dir, refresh, log);
+export async function analyzeClips (dir, paths, { jobs = 1, refresh = false, cacheName, log = () => {} } = {}) {
+  const path = cachePathFor(dir, cacheName);
+  const cache = loadCache(path, refresh, log);
   const keys = new Map(paths.map(p => [p, fileKey(p)]));
   const rel = p => relative(dir, p);
   const valid = p => {
@@ -163,7 +165,7 @@ export async function analyzeClips (dir, paths, { jobs = 1, refresh = false, log
       ? await analyzeParallel(todo, jobs, log)
       : await analyzeSerial(todo);
     for (const p of todo) cache.entries[rel(p)] = { ...keys.get(p), ...fresh[p] };
-    saveCache(dir, cache);
+    saveCache(path, dir, cache);
   }
   return new Map(paths.map(p => [p, cache.entries[rel(p)]]));
 }

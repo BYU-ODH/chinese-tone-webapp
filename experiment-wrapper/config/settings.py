@@ -7,6 +7,7 @@ demo, and `<tone-phrase-trainer>`'s relative imports (`../single-word/audio.js`)
 keep resolving. Copying would fork the engine; don't.
 """
 
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -59,10 +60,17 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
+# Deployed containers set EXPERIMENT_DB_DIR to the bind-mounted data/ dir
+# (DEPLOY.md). WAL lets gunicorn's workers read while one writes; IMMEDIATE
+# takes the write lock up front instead of failing mid-transaction.
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "NAME": Path(os.environ.get("EXPERIMENT_DB_DIR", BASE_DIR)) / "db.sqlite3",
+        "OPTIONS": {
+            "init_command": "PRAGMA journal_mode=WAL;",
+            "transaction_mode": "IMMEDIATE",
+        },
     }
 }
 
@@ -93,6 +101,22 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "landing"
+
+# Per-deployment overrides (DEBUG, SECRET_KEY, ALLOWED_HOSTS, proxy and CSRF
+# settings). Copy config/secret_settings_template.py; never commit the copy.
+try:
+    from config.secret_settings import *  # noqa: F401,F403
+except ImportError:
+    pass
+
+# Deployed (DEBUG off), collectstatic writes content-hashed copies and
+# templates' {% static %} resolves to them. Development serves the source
+# files directly and never needs collectstatic.
+if not DEBUG:
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"},
+    }
 
 # Study knobs. Kickoff notes: "once a word is failed twice, they can move on."
 MAX_ATTEMPTS_PER_ITEM = 2

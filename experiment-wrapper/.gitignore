@@ -5,3 +5,9 @@ static/_preview/
 .venv/
 __pycache__/
 *.pyc
+
+# Deployment (DEPLOY.md)
+.env
+config/secret_settings.py
+data/
+var/
