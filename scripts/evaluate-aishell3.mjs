@@ -23,8 +23,15 @@
  *
  * Requires the sample fetched by scripts/fetch-aishell3.mjs.
  *
+ * AISHELL3_SPEAKERS=SSB0011,SSB0033 restricts the run to those speakers and
+ * adds a row per speaker (and per speaker × length band); with AISHELL3_ALL=1
+ * it scores EVERY utterance of theirs instead of the sample (calibration then
+ * draws on up to REF_CLIPS of them). Speaker-filtered runs are logged under
+ * corpus 'aishell3-speakers', so they never mix with the 218-speaker baseline.
+ *
  *   TONEAUDIO_JOBS=12 node scripts/evaluate-aishell3.mjs [dataDir]
  *   AISHELL3_LABEL="..." node scripts/evaluate-aishell3.mjs
+ *   AISHELL3_SPEAKERS=SSB0011,SSB0033,SSB0145 AISHELL3_ALL=1 node scripts/evaluate-aishell3.mjs
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,6 +40,7 @@ import { homedir } from 'node:os';
 import { FEATURE_CACHE_VERSION } from './lib/corpus-eval.mjs';
 import { analyzeClips } from './lib/analysis-cache.mjs';
 import { appendRun } from './lib/bench-log.mjs';
+import { parseContent } from './fetch-aishell3.mjs';
 import { pct, speakerReference, emptyTally, scoreClip, summarize } from './lib/native-scoring.mjs';
 import { SpeakerNormalizer } from '../docs/single-word/features.js';
 import { extractUtteranceFeatures } from '../docs/single-word/utterance.js';
@@ -40,9 +48,11 @@ import { extractUtteranceFeatures } from '../docs/single-word/utterance.js';
 const DIR = process.argv[2] || join(homedir(), 'datasets', 'AISHELL-3', 'data');
 const LABEL = process.env.AISHELL3_LABEL || 'unlabeled run';
 const JOBS = Math.max(1, parseInt(process.env.TONEAUDIO_JOBS || '1', 10));
-const BANDS = [[2, 2], [3, 4], [5, 6], [7, 8], [9, 12]];
+const SPEAKERS = (process.env.AISHELL3_SPEAKERS || '').split(',').map(x => x.trim()).filter(Boolean);
+const ALL_UTTERANCES = process.env.AISHELL3_ALL === '1';
+const BANDS = [[1, 1], [2, 2], [3, 4], [5, 6], [7, 8], [9, 12], [13, Infinity]]; // the sample only has 2–12
 const bandOf = n => BANDS.find(([lo, hi]) => n >= lo && n <= hi);
-const bandName = ([lo, hi]) => (lo === hi ? `${lo} syl` : `${lo}–${hi} syl`);
+const bandName = ([lo, hi]) => (lo === hi ? `${lo} syl` : hi === Infinity ? `${lo}+ syl` : `${lo}–${hi} syl`);
 
 /** spk-info.txt → speaker → { age, gender, accent } */
 function speakerInfo () {
@@ -54,9 +64,12 @@ function speakerInfo () {
   return info;
 }
 
-/** Sampled utterances that are on disk and fully tone-labelled. */
+/** Sampled (or, with AISHELL3_ALL, every) utterances that are on disk and fully tone-labelled. */
 function loadClips () {
-  const { utterances } = JSON.parse(readFileSync(join(DIR, 'sample.json'), 'utf8'));
+  let utterances = ALL_UTTERANCES
+    ? ['train', 'test'].flatMap(split => parseContent(split, readFileSync(join(DIR, split, 'content.txt'), 'utf8')))
+    : JSON.parse(readFileSync(join(DIR, 'sample.json'), 'utf8')).utterances;
+  if (SPEAKERS.length) utterances = utterances.filter(u => SPEAKERS.includes(u.speaker));
   const info = speakerInfo();
   let missing = 0;
   let unlabeled = 0;
@@ -84,6 +97,10 @@ function tallyGroups (clips, regime, calibrations) {
     add(`length ${bandName(bandOf(c.nSyl))}`, c, res);
     add(`accent ${c.accent}`, c, res);
     add(`gender ${c.gender}`, c, res);
+    if (SPEAKERS.length) {
+      add(`${c.speaker}`, c, res);
+      add(`${c.speaker} ${bandName(bandOf(c.nSyl))}`, c, res);
+    }
     perSpeaker[c.speaker] = perSpeaker[c.speaker] || emptyTally();
     scoreClip(perSpeaker[c.speaker], c, res, {});
   }
@@ -119,7 +136,8 @@ async function main () {
     const { groups, perSpeaker } = tallyGroups(clips, regime, calibrations);
     console.log(`\n${regime.toUpperCase()}`);
     console.log('  group               utterances all good   syl good  good+close  wrong acc.   T1 good  T2 good  T3 good  T4 good   misses: height/shape/tone');
-    const order = ['all', ...BANDS.map(b => `length ${bandName(b)}`), 'accent north', 'accent south', 'accent others', 'gender female', 'gender male'];
+    const order = ['all', ...BANDS.map(b => `length ${bandName(b)}`), 'accent north', 'accent south', 'accent others', 'gender female', 'gender male',
+      ...SPEAKERS.flatMap(sp => [sp, ...BANDS.map(b => `${sp} ${bandName(b)}`)])];
     for (const key of order.filter(k => groups[k])) {
       const s = groups[key];
       console.log(`  ${key.padEnd(18)}${pct(s.allGood).padStart(10)} (${String(s.clips).padStart(4)})` +
@@ -135,8 +153,8 @@ async function main () {
   }
 
   appendRun({
-    label: LABEL, corpus: 'aishell3-native', featureCacheVersion: FEATURE_CACHE_VERSION,
-    sample: { clips: clips.length, speakers: Object.keys(calibrations).length, missing, unlabeled },
+    label: LABEL, corpus: SPEAKERS.length ? 'aishell3-speakers' : 'aishell3-native', featureCacheVersion: FEATURE_CACHE_VERSION,
+    sample: { speakerFilter: SPEAKERS.length ? SPEAKERS : 'all', allUtterances: ALL_UTTERANCES, clips: clips.length, speakers: Object.keys(calibrations).length, missing, unlabeled },
     results
   });
 }

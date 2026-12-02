@@ -1,0 +1,20 @@
+{% load static %}
+{% comment %}
+Single-item practice (Figma Frame 145 / 147): a pop-up practice card for one
+word or sentence. Opened by any element with data-practice-item="<item id>"
+(summary rows, Stats, All Words → Practice); see static/js/item-practice.js.
+Tries are saved as an extra-practice session.
+{% endcomment %}
+<dialog class="practice-dialog" id="practice-dialog" aria-label="Practice">
+  <form method="dialog" class="practice-dialog__close-form">
+    <button class="closebtn" type="submit" aria-label="Close">
+      <img src="{% static 'img/close.svg' %}" alt="" width="24" height="24">
+    </button>
+  </form>
+  <div class="practice-dialog__body" data-el="body"></div>
+  <div class="feedback">
+    <span class="verdict" data-el="verdict" hidden></span>
+    <p class="feedback__text" data-el="diagnostic"></p>
+  </div>
+</dialog>
+<script type="module" src="{% static 'js/item-practice.js' %}"></script>

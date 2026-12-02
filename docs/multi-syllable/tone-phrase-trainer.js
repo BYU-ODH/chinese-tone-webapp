@@ -49,6 +49,8 @@
  *   next() / prev()    move through the curriculum (wraps)
  *   reset()            clear the current attempt's feedback
  *   playRecording()    play the last recording back, untouched
+ *   playNative()       play the phrase's native recording (phrase.nativeAudio);
+ *                      its button only shows for phrases that have one
  *   playCorrected()    play the last recording with the tones corrected;
  *                      resolves once playback has been started. No-op when
  *                      there is nothing correctable (see below)
@@ -178,17 +180,18 @@ const TEMPLATE = `
 
   <div class="note" data-el="note"></div>
 
-  <div class="syllable-canvases" data-el="canvases"></div>
+  <!-- One block per WORD: its syllables' chips in a header cell over one
+       shared plot panel (see _renderWords). -->
+  <div class="words" data-el="words"></div>
   <!-- The band is a SUFFICIENT condition, not a necessary one: staying inside
        it guarantees a good mark, but a correct production may still leave it
        briefly (see tone-match.js). The caption promises only what is true. -->
   <p class="band-legend">Keep your line inside the shaded band and the tone counts as right.</p>
-  <div class="syllable-row" data-el="chips"></div>
 
   <div class="controls">
     <button class="record-btn" data-el="record" disabled>
       <span class="dot"></span>
-      <span data-el="record-label">Hold to speak</span>
+      <span data-el="record-label">Hold to record audio</span>
     </button>
     <span class="btn-pair" data-el="play-group">
       <button class="ghost-btn" data-el="play" type="button" disabled>Play your voice</button>
@@ -197,11 +200,13 @@ const TEMPLATE = `
     </span>
     <span class="btn-pair" data-el="play-fixed-group">
       <button class="ghost-btn" data-el="play-fixed" type="button" disabled
-        title="Hear your own recording with the tones corrected">Play your corrected voice</button>
+        title="Hear your own recording with the tones corrected">Correct your voice</button>
       <button class="icon-btn" data-el="save-fixed" type="button" disabled
         title="Download the corrected recording"
         aria-label="Download the corrected recording">${DOWNLOAD_ICON}</button>
     </span>
+    <button class="ghost-btn hidden" data-el="play-native" type="button"
+      title="Hear a native speaker say this phrase">Play native voice</button>
   </div>
 
   <div class="mic-meter" aria-hidden="true"><div data-el="meter"></div></div>
@@ -384,6 +389,7 @@ export class TonePhraseTrainer extends HTMLElement {
     this._els.saveFixed = this._els['save-fixed'];
     this._els.playGroup = this._els['play-group'];
     this._els.playFixedGroup = this._els['play-fixed-group'];
+    this._els.playNative = this._els['play-native'];
     this._els.calibSkip = this._els['calib-skip'];
     this._els.calibProgress = this._els['calib-progress'];
     this._els.prev = root.querySelector('[data-nav="prev"]');
@@ -394,6 +400,7 @@ export class TonePhraseTrainer extends HTMLElement {
     this._els.next.addEventListener('click', () => this.next());
     this._els.play.addEventListener('click', () => this.playRecording());
     this._els.playFixed.addEventListener('click', () => this.playCorrected());
+    this._els.playNative.addEventListener('click', () => this.playNative());
     this._els.save.addEventListener('click', () => this.downloadRecording());
     this._els.saveFixed.addEventListener('click', () => this.downloadCorrected());
     this._els.calibSkip.addEventListener('click', () => this.skipCalibration());
@@ -620,7 +627,7 @@ export class TonePhraseTrainer extends HTMLElement {
     this._enableCorrectedPlayback(!!this._correction && !!this._lastWavBlob);
     this._els.playFixed.textContent = allScoredGood(matches)
       ? 'Already on target — nothing to correct'
-      : 'Play your corrected voice';
+      : 'Correct your voice';
 
     // Register update happens once, after the whole utterance is scored,
     // labelled with the tone actually produced rather than the displayed
@@ -716,15 +723,95 @@ export class TonePhraseTrainer extends HTMLElement {
     this._els.note.textContent = 'Say it the way you normally would — this one isn\'t marked.';
     this._els.calibProgress.textContent = this._calibration.progressLabel;
 
-    renderUtterance(this._els.canvases, [{
+    this._renderWords([1], [{
       ref: this._ready ? (buildReferences(word.tone)[0] || null) : null,
       match: null,
       features: null
-    }]);
-    this._els.chips.style.setProperty('--syllable-count', '1');
-    this._els.chips.innerHTML =
-      '<div class="chip idle"><span class="pinyin t' + word.tone + '">' +
-      escapeHtml(word.pinyin) + '</span></div>';
+    }], ['<div class="chip idle"><span class="pinyin">' + escapeHtml(word.pinyin) + '</span></div>'],
+    [word.pinyin]);
+    this._els.playNative.classList.add('hidden');
+  }
+
+  /**
+   * Draw the canvases and chips grouped by WORD: each word is one visible
+   * block — a header cell holding its syllables' chips over a single plot
+   * panel holding their canvases side by side — so 什么 reads as one thing
+   * to say, not two. Columns are sized by syllable count, and a neutral
+   * syllable (nothing to aim at) gets half a column.
+   *
+   * The block structure is rebuilt only when the word layout changes, so
+   * re-rendering the same phrase reuses its canvases (renderUtterance keeps
+   * a container's canvases when the count matches).
+   */
+  _renderWords (words, entries, chips, labels) {
+    const weights = entries.map(e => (e && e.ref) ? 1 : 0.5);
+    const key = words.join(',') + '|' + weights.join(',');
+    if (this._wordsKey !== key) {
+      this._wordsKey = key;
+      const container = this._els.words;
+      container.textContent = '';
+      let start = 0;
+      const columns = [];
+      for (const n of words) {
+        const block = document.createElement('div');
+        block.className = 'word';
+        const head = document.createElement('div');
+        head.className = 'word-head';
+        const plot = document.createElement('div');
+        plot.className = 'word-plot';
+        const w = weights.slice(start, start + n);
+        plot.style.gridTemplateColumns = w.map(x => `${x}fr`).join(' ');
+        head.style.gridTemplateColumns = plot.style.gridTemplateColumns;
+        block.append(head, plot);
+        container.append(block);
+        columns.push(`${w.reduce((a, b) => a + b, 0)}fr`);
+        start += n;
+      }
+      container.style.gridTemplateColumns = columns.join(' ');
+    }
+    const blocks = Array.from(this._els.words.children);
+    const palette = this._palette();
+    let start = 0;
+    words.forEach((n, k) => {
+      const block = blocks[k];
+      block.setAttribute('aria-label', labels[k] || '');
+      block.firstElementChild.innerHTML = chips.slice(start, start + n).join('');
+      renderUtterance(block.lastElementChild, entries.slice(start, start + n), palette);
+      start += n;
+    });
+  }
+
+  /** Band colours, from the host's --tt-band / --tt-guide (see styles.js). */
+  _palette () {
+    const css = getComputedStyle(this);
+    return {
+      band: css.getPropertyValue('--tt-band').trim() || '#9cc6cf',
+      guide: css.getPropertyValue('--tt-guide').trim() || '#7a7a7a'
+    };
+  }
+
+  /**
+   * Syllable count per word. A phrase may carry `words` (e.g. [1, 1, 2, 2]
+   * for 你叫什么名字); without it, or if it doesn't add up, every syllable
+   * is its own word.
+   */
+  _wordsOf (phrase) {
+    const n = phrase.syllables.length;
+    const w = phrase.words;
+    if (Array.isArray(w) && w.every(x => Number.isInteger(x) && x > 0) &&
+        w.reduce((a, b) => a + b, 0) === n) return w;
+    return phrase.syllables.map(() => 1);
+  }
+
+  /** Each word's pinyin, for the block's accessible label. */
+  _wordLabels (phrase) {
+    const out = [];
+    let start = 0;
+    for (const n of this._wordsOf(phrase)) {
+      out.push(phrase.syllables.slice(start, start + n).map((_s, j) => spokenPinyin(phrase, start + j)).join(''));
+      start += n;
+    }
+    return out;
   }
 
   /* ---------------- rendering ---------------- */
@@ -767,11 +854,10 @@ export class TonePhraseTrainer extends HTMLElement {
       match: null,
       features: null
     }));
-    renderUtterance(this._els.canvases, entries);
-    this._els.chips.style.setProperty('--syllable-count', String(entries.length));
-    this._els.chips.innerHTML = phrase.syllables
-      .map((_s, i) => this._chipHtml(phrase, i, null))
-      .join('');
+    this._renderWords(this._wordsOf(phrase), entries,
+      phrase.syllables.map((_s, i) => this._chipHtml(phrase, i, null)),
+      this._wordLabels(phrase));
+    this._els.playNative.classList.toggle('hidden', !phrase.nativeAudio);
     this._updateStatusRow();
   }
 
@@ -784,12 +870,9 @@ export class TonePhraseTrainer extends HTMLElement {
       match: matches[i] || null,
       features: res.syllables[i]
     }));
-    renderUtterance(this._els.canvases, entries);
-
-    this._els.chips.style.setProperty('--syllable-count', String(entries.length));
-    this._els.chips.innerHTML = phrase.syllables
-      .map((_s, i) => this._chipHtml(phrase, i, verdicts[i]))
-      .join('');
+    this._renderWords(this._wordsOf(phrase), entries,
+      phrase.syllables.map((_s, i) => this._chipHtml(phrase, i, verdicts[i])),
+      this._wordLabels(phrase));
 
     const agg = aggregate(phrase, verdicts);
     this._els.summary.innerHTML = summaryHtml(agg, phrase, verdicts);
@@ -816,7 +899,7 @@ export class TonePhraseTrainer extends HTMLElement {
       : (neutral ? VERDICT_LABEL.neutral : '');
 
     let html = `<div class="chip ${cls}">`;
-    html += `<span class="pinyin t${surfaceTone}">${escapeHtml(spokenPinyin(phrase, i))}</span>`;
+    html += `<span class="pinyin${neutral ? ' neutral' : ''}">${escapeHtml(spokenPinyin(phrase, i))}</span>`;
     // Citation form only when sandhi actually moved it — otherwise it is
     // noise on the screen.
     if (isSandhi(phrase, i)) {
@@ -844,6 +927,13 @@ export class TonePhraseTrainer extends HTMLElement {
   /** Play back the raw recording, exactly as captured. */
   playRecording () {
     this._play(this._lastWavBlob);
+  }
+
+  /** Play the current phrase's native recording (`phrase.nativeAudio`, a URL), if it has one. */
+  playNative () {
+    const url = this.phrase && this.phrase.nativeAudio;
+    if (!url) return;
+    new Audio(url).play().catch(err => console.error('Playback failed:', err));
   }
 
   /**
@@ -930,7 +1020,7 @@ export class TonePhraseTrainer extends HTMLElement {
         const source = await this._lastWavBlob.arrayBuffer();
         const wav = await resynthesizeWithPitch(source, this._correction.points);
         this._correctedWavBlob = new Blob([wav], { type: 'audio/wav' });
-        btn.textContent = 'Play your corrected voice';
+        btn.textContent = 'Correct your voice';
         this._enableCorrectedPlayback(true);
         return this._correctedWavBlob;
       } catch (err) {
@@ -967,7 +1057,7 @@ export class TonePhraseTrainer extends HTMLElement {
     this._correctionPromise = null;
     if (!this._built) return;
     this._enableCorrectedPlayback(false);
-    this._els.playFixed.textContent = 'Play your corrected voice';
+    this._els.playFixed.textContent = 'Correct your voice';
   }
 
   /*

@@ -37,6 +37,11 @@
  *
  * Phrase-level fields:
  *   surfaceTones   the realization to display, one tone per syllable
+ *   words          optional: syllable count per word ([2, 2] for 中国老师),
+ *                  so each word is drawn as one block. Omitted = one word
+ *                  per syllable.
+ *   nativeAudio    optional: URL of a native recording; adds a
+ *                  "Play native voice" button
  *   acceptedTones  present ONLY when some position is optional: every
  *                  acceptable tone per position, displayed one first.
  *                  Scorers must read this when present (see sandhi.js).
@@ -68,6 +73,7 @@ export const PHRASES = [
   {
     id: 'lao-shi',
     hanzi: '老师',
+    words: [2],
     gloss: 'teacher',
     syllables: [
       { pinyin: 'lǎo', base: 'lao', tone: 3 },
@@ -78,6 +84,7 @@ export const PHRASES = [
   {
     id: 'zhong-guo',
     hanzi: '中国',
+    words: [2],
     gloss: 'China',
     syllables: [
       { pinyin: 'zhōng', base: 'zhong', tone: 1 },
@@ -131,6 +138,7 @@ export const PHRASES = [
   {
     id: 'xie-xie',
     hanzi: '谢谢',
+    words: [2],
     gloss: 'thank you',
     note: 'The second syllable is neutral — light and short, not scored.',
     syllables: [
@@ -142,6 +150,7 @@ export const PHRASES = [
   {
     id: 'ma-ma',
     hanzi: '妈妈',
+    words: [2],
     gloss: 'mum',
     note: 'The second syllable is neutral — light and short, not scored.',
     syllables: [
@@ -153,6 +162,7 @@ export const PHRASES = [
   {
     id: 'xie-xie-ni',
     hanzi: '谢谢你',
+    words: [2, 1],
     gloss: 'thank you (to you)',
     note: 'Three syllables, with a neutral in the middle.',
     syllables: [
@@ -178,6 +188,7 @@ export const PHRASES = [
   {
     id: 'wo-ye-hen-gao-xing',
     hanzi: '我也很高兴',
+    words: [1, 1, 1, 2],
     gloss: "I'm glad too",
     note: 'The phrase our collaborators ruled on: 也 must rise, 很 stays low, 我 may go either way.',
     syllables: [
@@ -193,6 +204,7 @@ export const PHRASES = [
   {
     id: 'zhong-guo-lao-shi',
     hanzi: '中国老师',
+    words: [2, 2],
     gloss: 'Chinese teacher',
     note: 'Four syllables — the longest phrase in this set.',
     syllables: [

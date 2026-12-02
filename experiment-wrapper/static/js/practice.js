@@ -21,7 +21,8 @@ const els = {
   totalTimer: document.querySelector('[data-el="total-timer"]'),
   prev: document.querySelector('[data-nav="prev"]'),
   next: document.querySelector('[data-nav="next"]'),
-  pips: Array.from(document.querySelectorAll('[data-pip]'))
+  pips: Array.from(document.querySelectorAll('[data-pip]')),
+  card: document.querySelector('.stage-card')
 };
 
 let index = 0;
@@ -72,6 +73,8 @@ function showIndex (i) {
   index = Math.max(0, Math.min(i, config.phrases.length - 1));
   trainer.phraseIndex = index;
   trainer.reset();
+  // Sentences get the wide card (Figma Frame 130): one panel per word needs room.
+  els.card.classList.toggle('stage-card--wide', config.phrases[index].syllables.length > 2);
   itemStart = Date.now();
   clearFeedback();
   syncNav();

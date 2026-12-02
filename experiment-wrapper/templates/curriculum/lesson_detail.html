@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}{{ lesson.title }} — {{ site_name }}{% endblock %}
+{% block title %}{{ lesson.title }} — {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="page__head">
@@ -8,10 +8,10 @@
     <h1 class="page__title">Today's Lesson</h1>
     <p class="page__subtitle">Lesson {{ lesson.number }}: {{ lesson.title }}</p>
   </div>
-  <p style="font-size:32px;margin:0">{{ today|date:"l, F j" }}</p>
+  <p class="page__date">{{ today|date:"l, F j" }}</p>
 </div>
 
-<div style="display:flex;gap:48px;align-items:flex-start;margin-top:56px;flex-wrap:wrap">
+<div class="lesson-cards">
   <section class="card">
     <h2 class="list-heading">Vocabulary</h2>
     <div class="vocab">
@@ -25,7 +25,7 @@
     </div>
   </section>
 
-  <section class="card" style="max-width:451px">
+  <section class="card">
     <h2 class="list-heading">Sentences</h2>
     <div class="sentences">
       {% for item in sentences %}
@@ -42,11 +42,11 @@
   </section>
 </div>
 
-<div style="display:flex;justify-content:flex-end;align-items:center;gap:16px;margin-top:64px">
-  <form method="get" action="{% url 'start_session' lesson.slug %}">
-    <input type="hidden" name="mode" value="{{ mode }}">
-    <button class="btn btn--plain" type="submit">Begin Practice</button>
-  </form>
-  <img src="{% static 'img/arrow-forward.svg' %}" alt="" width="71" height="71">
-</div>
+<form class="begin" method="get" action="{% url 'start_session' lesson.slug %}">
+  <input type="hidden" name="mode" value="{{ mode }}">
+  <button class="begin__btn" type="submit">
+    Begin Practice
+    <img src="{% static 'img/arrow-forward.svg' %}" alt="" width="71" height="71">
+  </button>
+</form>
 {% endblock %}

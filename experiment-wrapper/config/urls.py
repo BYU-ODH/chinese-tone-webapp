@@ -24,6 +24,9 @@ urlpatterns = [
     path("lessons/<slug:slug>/", curriculum_views.lesson_detail, name="lesson_detail"),
     path("lessons/<slug:slug>/start/", practice_views.start_session, name="start_session"),
 
+    path("items/<int:item_id>/practice/", practice_views.start_item_practice, name="item_practice"),
+    path("words/", study_views.all_items, name="all_items"),
+
     path("sessions/<uuid:session_id>/", practice_views.practice_run, name="practice_run"),
     path(
         "sessions/<uuid:session_id>/attempts/",

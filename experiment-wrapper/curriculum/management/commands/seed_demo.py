@@ -41,6 +41,7 @@ LESSON_2_SENTENCES = [
         "ni-jiao-shenme-mingzi",
         "你叫什么名字？",
         "Nǐ jiào shénme míngzi?",
+        "What's your name?",
         [("nǐ", "ni", 3), ("jiào", "jiao", 4), ("shén", "shen", 2),
          ("me", "me", 0), ("míng", "ming", 2), ("zi", "zi", 0)],
     ),
@@ -48,6 +49,7 @@ LESSON_2_SENTENCES = [
         "qing-wen-ni-gui-xing",
         "请问，你贵姓？",
         "Qǐng wèn, nǐ guì xìng?",
+        "May I ask your surname?",
         [("qǐng", "qing", 3), ("wèn", "wen", 4), ("nǐ", "ni", 3),
          ("guì", "gui", 4), ("xìng", "xing", 4)],
     ),
@@ -111,10 +113,11 @@ class Command(BaseCommand):
             make_item(lesson1, Item.Kind.WORD, order, slug, hanzi, gloss, syls)
         for order, (slug, hanzi, gloss, syls) in enumerate(LESSON_2_WORDS):
             make_item(lesson2, Item.Kind.WORD, order, slug, hanzi, gloss, syls)
-        for order, (slug, hanzi, pinyin, syls) in enumerate(LESSON_2_SENTENCES):
+        for order, (slug, hanzi, pinyin, gloss, syls) in enumerate(LESSON_2_SENTENCES):
             # Sentences carry authored pinyin: a syllable join cannot know word
-            # boundaries (shénme, not "shén me").
-            make_item(lesson2, Item.Kind.SENTENCE, order, slug, hanzi, "", syls, pinyin=pinyin)
+            # boundaries (shénme, not "shén me"), and the spaces in it are
+            # what group a sentence's syllables into words on the practice card.
+            make_item(lesson2, Item.Kind.SENTENCE, order, slug, hanzi, gloss, syls, pinyin=pinyin)
 
         teacher, created = User.objects.get_or_create(
             username="teacher", defaults={"is_staff": True, "is_superuser": True}

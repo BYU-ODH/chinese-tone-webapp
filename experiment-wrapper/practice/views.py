@@ -26,6 +26,7 @@ from .scoring import (
     VERDICT_LABEL,
     coins_for,
     donut_gradient,
+    pie_labels,
     first_diagnostic,
     record_attempt,
     tone_breakdown,
@@ -83,6 +84,21 @@ def start_session(request, slug):
     return redirect("practice_run", session_id=session.id)
 
 
+def phrase_for(item, show_tone_marks=True):
+    """
+    The component's phrase for one item. Practice shows the tone mark; tests
+    and reviews do not — stripped at the data layer, so scoring is unaffected.
+    A native recording, when the item has one, adds the "Play native voice"
+    button.
+    """
+    phrase = dict(item.phrase_json)
+    if item.reference_audio:
+        phrase["nativeAudio"] = item.reference_audio.url
+    if not show_tone_marks:
+        phrase = phrase_without_tone_marks(phrase)
+    return phrase
+
+
 def practice_run(request, session_id):
     session = get_object_or_404(
         PracticeSession.objects.select_related("lesson"), pk=session_id
@@ -118,11 +134,7 @@ def practice_run(request, session_id):
         if row and row.trusted:
             calibration = row.state
 
-    # Practice shows the tone mark; tests and reviews do not. Stripped at the
-    # data layer so the component needs no change and scoring is unaffected.
-    phrases = [item.phrase_json for item in items]
-    if not session.show_tone_marks:
-        phrases = [phrase_without_tone_marks(p) for p in phrases]
+    phrases = [phrase_for(item, session.show_tone_marks) for item in items]
 
     payload = {
         "sessionId": str(session.id),
@@ -146,6 +158,8 @@ def practice_run(request, session_id):
             "lesson": session.lesson,
             "pips": pips,
             "config": payload,
+            # Figma Frame 129/130: no navigation while a lesson is running.
+            "hide_nav_links": True,
         },
     )
 
@@ -159,12 +173,16 @@ def submit_attempt(request, session_id):
         return JsonResponse({"error": "malformed body"}, status=400)
 
     item = get_object_or_404(Item, pk=body.get("itemId"), lesson=session.lesson)
+    if session.focus_item_id and item.id != session.focus_item_id:
+        raise Http404("That item is not part of this session.")
     detail = body.get("detail")
     if not isinstance(detail, dict):
         return JsonResponse({"error": "missing attempt detail"}, status=400)
 
+    # Fail twice, move on — in a lesson. Extra practice has no limit.
     used = session.attempts.filter(item=item).count()
-    if used >= settings.MAX_ATTEMPTS_PER_ITEM:
+    limit = settings.MAX_ATTEMPTS_PER_ITEM if session.is_lesson else None
+    if limit is not None and used >= limit:
         return JsonResponse(
             {"error": "attempt limit reached", "attemptsRemaining": 0}, status=409
         )
@@ -177,9 +195,14 @@ def submit_attempt(request, session_id):
         return JsonResponse({"error": "duplicate attempt"}, status=409)
 
     session.recompute_score()
-    session.save(update_fields=["score"])
+    fields = ["score"]
+    if not session.is_lesson:
+        # Extra practice has no finish step; its last try ends it.
+        session.ended_at = timezone.now()
+        fields.append("ended_at")
+    session.save(update_fields=fields)
 
-    remaining = settings.MAX_ATTEMPTS_PER_ITEM - attempt.ordinal
+    remaining = (limit - attempt.ordinal) if limit is not None else 1
     return JsonResponse(
         {
             "verdict": attempt.verdict,
@@ -195,9 +218,34 @@ def submit_attempt(request, session_id):
 
 
 @require_POST
+def start_item_practice(request, item_id):
+    """
+    Open an extra-practice session on one item, for the pop-up practice card
+    (summary replay, Stats, All Words). Returns what the card needs.
+    """
+    item = get_object_or_404(Item.objects.select_related("lesson"), pk=item_id)
+    session = PracticeSession.objects.create(
+        participant=_participant(request),
+        lesson=item.lesson,
+        mode=SessionMode.EXTRA,
+        focus_item=item,
+    )
+    return JsonResponse(
+        {
+            "sessionId": str(session.id),
+            "itemId": item.id,
+            "phrase": phrase_for(item),
+            "attemptUrl": f"/sessions/{session.id}/attempts/",
+        }
+    )
+
+
+@require_POST
 def finish_session(request, session_id):
     """Close the session out and bank the coins. Idempotent."""
     session = get_object_or_404(PracticeSession, pk=session_id)
+    if not session.is_lesson:
+        return JsonResponse({"error": "not a lesson session"}, status=400)
     if not session.completed:
         gold, silver = coins_for(session)
         session.ended_at = timezone.now()
@@ -243,10 +291,8 @@ def session_done(request, session_id):
     )
 
 
-def session_summary(request, session_id):
-    session = get_object_or_404(
-        PracticeSession.objects.select_related("lesson"), pk=session_id
-    )
+def summary_context(session):
+    """Everything the summary shows, for the page and for the Stats pop-up."""
     best = session.best_attempts()
     by_item = {a.item_id: a for a in best}
 
@@ -269,23 +315,32 @@ def session_summary(request, session_id):
     mix = verdict_mix(best)
     gold, silver = coins_for(session)
     passed = sum(1 for a in best if a.passed)
+    return {
+        "session": session,
+        "lesson": session.lesson,
+        "words": decorate(session.lesson.words),
+        "sentences": decorate(session.lesson.sentences),
+        "tone_rows": tone_breakdown(best),
+        "mix": mix,
+        "donut": donut_gradient(mix),
+        "pie_labels": pie_labels(mix),
+        "score_pct": round(100 * session.score) if session.score is not None else 0,
+        "passed": passed,
+        "total": len(session.items),
+        "time_display": _clock(session.duration_seconds),
+        "gold": gold,
+        "silver": silver,
+    }
 
-    return render(
-        request,
-        "practice/summary.html",
-        {
-            "session": session,
-            "lesson": session.lesson,
-            "words": decorate(session.lesson.words),
-            "sentences": decorate(session.lesson.sentences),
-            "tone_rows": tone_breakdown(best),
-            "mix": mix,
-            "donut": donut_gradient(mix),
-            "score_pct": round(100 * session.score) if session.score is not None else 0,
-            "passed": passed,
-            "total": len(session.items),
-            "time_display": _clock(session.duration_seconds),
-            "gold": gold,
-            "silver": silver,
-        },
+
+def session_summary(request, session_id):
+    """The summary page; `?partial=1` returns just its body, for the Stats pop-up."""
+    session = get_object_or_404(
+        PracticeSession.objects.select_related("lesson"), pk=session_id
     )
+    if not session.is_lesson:
+        raise Http404("Extra practice has no summary.")
+    context = summary_context(session)
+    if request.GET.get("partial"):
+        return render(request, "practice/_summary_body.html", {**context, "in_dialog": True})
+    return render(request, "practice/summary.html", context)

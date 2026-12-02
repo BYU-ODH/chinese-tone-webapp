@@ -13,18 +13,15 @@
  *
  *   tone-phrase-trainer { --tt-accent: #6d28d9; --tt-radius: 4px; }
  *
- * COLOR CHANNELS — the one rule not to break. The plan flagged a real
- * collision: tone-3's identity color and the "correct" verdict color are
- * the same green (#16a34a), so a naive shared palette would make "this is
- * tone 3" indistinguishable from "you got it right". They are therefore
- * kept in strictly separate channels:
+ * COLOR — the one rule not to break: green, yellow and red mean good,
+ * close and bad, and NOTHING else on the card may use them. Tone identity
+ * used to be colour-coded (T1 red … T3 green), which made "this is tone 3"
+ * look like "you got it right"; it is no longer coloured at all. Contours
+ * are drawn in one neutral palette instead — the target band in --tt-band
+ * (Figma teal) on a --tt-plot-bg panel, the learner's line in near-black —
+ * and verdicts are the only coloured thing:
  *
- *   verdict    -> chip BACKGROUND tint + border
- *   tone identity -> chip TEXT color
- *
- * Verdict tints are deliberately pale so tone-colored text stays legible
- * on top of them; a saturated verdict fill would have forced the text to
- * white and collapsed the two channels back into one.
+ *   verdict -> chip BACKGROUND tint + border
  */
 
 export const COMPONENT_CSS = `
@@ -32,11 +29,6 @@ export const COMPONENT_CSS = `
   display: block;
   font-family: var(--tt-font, -apple-system, "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif);
   color: var(--tt-fg, #0f172a);
-  --t1: var(--tt-t1, #e23636);
-  --t2: var(--tt-t2, #f59e0b);
-  --t3: var(--tt-t3, #16a34a);
-  --t4: var(--tt-t4, #2563eb);
-  --t0: var(--tt-t0, #64748b);
   --good: var(--tt-good, #16a34a);
   --close: var(--tt-close, #f59e0b);
   --bad: var(--tt-bad, #ef4444);
@@ -55,9 +47,9 @@ export const COMPONENT_CSS = `
 
 .root {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: var(--tt-root-border, 1px solid var(--border));
   border-radius: var(--radius);
-  padding: 1.25rem;
+  padding: var(--tt-root-padding, 1.25rem);
 }
 
 .hidden { display: none !important; }
@@ -71,7 +63,9 @@ export const COMPONENT_CSS = `
   gap: 0.5rem;
 }
 
-.phrase-display { text-align: center; }
+/* Pinned to the middle column so it stays centred when hide-nav removes
+   the arrows on either side. */
+.phrase-display { text-align: center; grid-column: 2; }
 
 .hanzi {
   font-size: 2.75rem;
@@ -117,10 +111,6 @@ export const COMPONENT_CSS = `
 }
 .calib-banner p { margin: 0 0 0.5rem; }
 .calib-banner .tones { white-space: nowrap; }
-.calib-banner .tones .t1 { color: var(--t1); }
-.calib-banner .tones .t2 { color: var(--t2); }
-.calib-banner .tones .t3 { color: var(--t3); }
-.calib-banner .tones .t4 { color: var(--t4); }
 .calib-banner .progress { font-weight: 600; color: inherit; }
 .calib-banner .row {
   display: flex;
@@ -138,13 +128,43 @@ export const COMPONENT_CSS = `
   text-align: center;
 }
 
-/* ---- per-syllable canvases ---- */
+/* ---- words: one block per word ---- */
+/* Columns are sized by syllable count (set inline by _renderWords), so a
+   two-syllable word is twice as wide as a one-syllable word. */
 
-.syllable-canvases {
+.words {
   display: grid;
-  grid-template-columns: repeat(var(--syllable-count, 1), 1fr);
-  gap: 0.4rem;
+  grid-template-rows: auto auto;
+  column-gap: 0.4rem;
+  row-gap: 0.25rem;
   margin: 0.75rem 0 0.5rem;
+}
+
+/* Subgrid, so every word's header row is as tall as the tallest one (a chip
+   with a sandhi or "or …" line) and the plot panels stay level. */
+.word {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  min-width: 0;
+}
+
+/* The word's pinyin: its syllables' chips side by side in one cell. */
+.word-head {
+  display: grid;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+/* One panel per word; its syllables' canvases sit in it with no gap, so the
+   word reads as one block. */
+.word-plot {
+  display: grid;
+  background: var(--tt-plot-bg, #f0f0f0);
+  border-radius: 6px;
+  overflow: hidden;
 }
 
 /* Fixed HEIGHT, not an aspect ratio. The y axis is a fixed semitone range
@@ -155,55 +175,37 @@ export const COMPONENT_CSS = `
    comparable across every phrase length; only the time axis compresses. */
 .syllable-canvas {
   width: 100%;
-  height: var(--tt-plot-height, 210px);
+  height: var(--tt-plot-height, 180px);
   display: block;
-  background: var(--tt-plot-bg, #fafbfc);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  min-width: 0;
 }
 
-/* ---- per-syllable chips ---- */
-/* Grid template matches .syllable-canvases exactly so every chip sits
-   directly under the contour it describes. */
-
-.syllable-row {
-  display: grid;
-  grid-template-columns: repeat(var(--syllable-count, 1), 1fr);
-  gap: 0.4rem;
-}
+/* ---- per-syllable chips (inside the word header) ---- */
 
 .chip {
-  border: 2px solid var(--border);
-  border-radius: 8px;
-  padding: 0.4rem 0.25rem;
+  border-bottom: 3px solid transparent;
+  padding: 0.45rem 0.2rem 0.3rem;
   text-align: center;
-  background: var(--uncertain-tint);
-  min-height: 3.4rem;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 0.1rem;
+  min-width: 0;
 }
 
 /* Verdict -> background tint + border. Never text color. */
-.chip.good { background: var(--good-tint); border-color: var(--good); }
-.chip.close { background: var(--close-tint); border-color: var(--close); }
-.chip.bad { background: var(--bad-tint); border-color: var(--bad); }
-.chip.uncertain { background: var(--uncertain-tint); border-color: var(--uncertain); }
-.chip.neutral { background: transparent; border-style: dashed; border-color: var(--border); }
-.chip.idle { background: transparent; }
+.chip.good { background: var(--good-tint); border-bottom-color: var(--good); }
+.chip.close { background: var(--close-tint); border-bottom-color: var(--close); }
+.chip.bad { background: var(--bad-tint); border-bottom-color: var(--bad); }
+.chip.uncertain { background: var(--uncertain-tint); border-bottom-color: var(--uncertain); }
 
-/* Tone identity -> text color. Never background. */
 .chip .pinyin {
-  font-size: 1.15rem;
-  font-weight: 600;
+  font-size: 1.1rem;
+  font-weight: 500;
   font-feature-settings: "liga" off;
 }
-.chip .pinyin.t1 { color: var(--t1); }
-.chip .pinyin.t2 { color: var(--t2); }
-.chip .pinyin.t3 { color: var(--t3); }
-.chip .pinyin.t4 { color: var(--t4); }
-.chip .pinyin.t0 { color: var(--t0); font-style: italic; font-weight: 500; }
+/* Neutral: shown, never scored. */
+.chip .pinyin.neutral { color: var(--muted); }
 
 /* Citation form, shown struck through only when sandhi moved the tone. */
 .chip .citation {
@@ -238,18 +240,19 @@ export const COMPONENT_CSS = `
   align-items: center;
   justify-content: center;
   gap: 0.6rem;
-  padding: 1rem 1.25rem;
-  font-size: 1.05rem;
-  font-weight: 600;
-  background: var(--tt-accent, #0f172a);
+  padding: 0.7rem 1.25rem;
+  font-size: 1rem;
+  font-weight: 500;
+  background: var(--tt-accent, #000000);
   color: white;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--tt-pill-radius, 999px);
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
-  min-height: 56px;
+  min-height: 44px;
+  flex-basis: 100%;
 }
 .record-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .record-btn.recording { background: var(--bad); }
@@ -269,10 +272,10 @@ export const COMPONENT_CSS = `
 
 .ghost-btn {
   background: transparent;
-  border: 1px solid var(--border);
+  border: 1px solid var(--tt-fg, #0f172a);
   color: inherit;
-  padding: 0.6rem 0.9rem;
-  border-radius: 8px;
+  padding: 0.6rem 1.4rem;
+  border-radius: var(--tt-pill-radius, 999px);
   cursor: pointer;
   font-size: 0.95rem;
 }
@@ -352,6 +355,6 @@ export const COMPONENT_CSS = `
 @media (max-width: 480px) {
   .hanzi { font-size: 2.1rem; }
   .chip .pinyin { font-size: 1rem; }
-  .syllable-canvas { height: var(--tt-plot-height, 150px); }
+  .syllable-canvas { height: var(--tt-plot-height, 120px); }
 }
 `;
