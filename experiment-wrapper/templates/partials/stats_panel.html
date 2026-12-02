@@ -1,6 +1,5 @@
-{% load static %}
-{# Score / Results / Total Time, per-tone bars, verdict donut. Figma node 237:494. #}
-<section class="panel" style="width:584px;max-width:100%">
+{# Score / Results / Time, per-tone bars, verdict pie (Figma Frame 134 / 136). #}
+<section class="panel stats-panel">
   <div class="stat-row">
     <div class="stat">
       <span class="stat__label">{{ score_label|default:"Score" }}</span>
@@ -16,39 +15,13 @@
     </div>
   </div>
 
-  <div style="display:flex;gap:80px;margin-top:56px;align-items:flex-start">
+  <div class="stats-panel__body">
     <div class="bars">
-      {% for row in tone_rows %}
-        <div>
-          <div class="bar__head">
-            <span>Tone {{ row.tone }}</span>
-            {% if row.pct is None %}
-              <span class="muted" title="No tone {{ row.tone }} syllables in this set">&mdash;</span>
-            {% else %}
-              <span>{{ row.pct }}%</span>
-            {% endif %}
-          </div>
-          <div class="bar__track">
-            {% if row.pct is not None %}
-              <div class="bar__fill" style="width:{{ row.pct }}%;background:{{ row.color }}"></div>
-            {% endif %}
-          </div>
-        </div>
-      {% endfor %}
+      {% for row in tone_rows %}{% include "partials/tone_bar.html" %}{% endfor %}
     </div>
-
-    <div style="display:flex;flex-direction:column;gap:48px;align-items:center">
-      <div class="legend">
-        {% for slice in mix %}
-          <div class="legend__row">
-            <span class="dot" style="background:{{ slice.color }}"></span>
-            <span>{{ slice.label }}</span>
-          </div>
-        {% endfor %}
-      </div>
-      <div class="donut" style="background:conic-gradient({{ donut }})">
-        <div class="donut__hole"></div>
-      </div>
+    <div class="stats-panel__pie">
+      {% include "partials/legend.html" %}
+      {% include "partials/pie.html" %}
     </div>
   </div>
 </section>

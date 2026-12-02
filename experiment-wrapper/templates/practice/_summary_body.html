@@ -1,0 +1,58 @@
+{% load static %}
+{% comment %}
+A lesson summary's lists and statistics (Figma Frame 134; Frame 135 in the
+Stats pop-up, with in_dialog). Each item row opens single-item practice
+(Frame 145).
+{% endcomment %}
+<div class="summary-cols">
+  <section class="summary-cols__vocab">
+    <h2 class="list-heading">Vocabulary</h2>
+    <ul class="itemlist">
+      {% for row in words %}
+        <li>
+          <button class="itemrow" type="button" data-practice-item="{{ row.item.id }}"
+                  title="Practise {{ row.item.hanzi }} again">
+            <img class="itemrow__replay" src="{% static 'img/replay.svg' %}" alt="">
+            <span class="dot" style="background:{{ row.color }}" title="{{ row.verdict|default:'not attempted' }}"></span>
+            <span class="itemrow__hanzi">{{ row.item.hanzi }}</span>
+            <span>{{ row.pinyin }}</span>
+            <span>{{ row.item.gloss }}</span>
+          </button>
+        </li>
+      {% empty %}
+        <li class="muted">No vocabulary.</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="summary-cols__sentences">
+    <h2 class="list-heading">Sentences</h2>
+    <ul class="itemlist">
+      {% for row in sentences %}
+        <li>
+          <button class="itemrow itemrow--sentence" type="button" data-practice-item="{{ row.item.id }}"
+                  title="Practise this sentence again">
+            <img class="itemrow__replay" src="{% static 'img/replay.svg' %}" alt="">
+            <span class="dot" style="background:{{ row.color }}" title="{{ row.verdict|default:'not attempted' }}"></span>
+            <span>
+              <span class="itemrow__hanzi">{{ row.item.hanzi }}</span><br>
+              <span>{{ row.pinyin }}</span>
+            </span>
+          </button>
+        </li>
+      {% empty %}
+        <li class="muted">No sentences.</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <div class="summary-cols__stats">
+    {% include "partials/stats_panel.html" %}
+  </div>
+</div>
+
+{% if in_dialog %}
+  <div class="summary-dialog__actions">
+    <a class="btn btn--sm" href="{% url 'lesson_detail' lesson.slug %}">Practice again</a>
+  </div>
+{% endif %}

@@ -66,6 +66,16 @@ class Command(BaseCommand):
             )
 
             for order, phrase in enumerate(phrases):
+                # phrases.js marks word boundaries with `words`; the wrapper
+                # reads them from spaces in the authored pinyin.
+                pinyin_override = ""
+                if phrase.get("words") and len(phrase["words"]) > 1:
+                    sylls = [s["pinyin"] for s in phrase["syllables"]]
+                    parts, at = [], 0
+                    for n in phrase["words"]:
+                        parts.append("".join(sylls[at:at + n]))
+                        at += n
+                    pinyin_override = " ".join(parts)
                 item, _ = Item.objects.update_or_create(
                     lesson=lesson,
                     slug=phrase["id"],
@@ -75,6 +85,7 @@ class Command(BaseCommand):
                         "hanzi": phrase["hanzi"],
                         "gloss": phrase.get("gloss", ""),
                         "note": phrase.get("note", "") or "",
+                        "pinyin_override": pinyin_override,
                     },
                 )
                 item.syllables.all().delete()

@@ -24,11 +24,17 @@ class SessionMode(models.TextChoices):
     TEST = "test", "Test"
     POSTTEST = "posttest", "Post-test"
     GUEST = "guest", "Open web app"
+    EXTRA = "extra", "Extra practice"
 
 
 #: Modes that show pinyin tone marks. Kickoff notes: practice shows the tone
 #: mark, actual lessons/tests don't; pinyin itself is always shown.
-TONE_MARK_MODES = {SessionMode.PRACTICE, SessionMode.GUEST}
+TONE_MARK_MODES = {SessionMode.PRACTICE, SessionMode.GUEST, SessionMode.EXTRA}
+
+#: One-item practice opened from a summary, Stats or All Words. Saved, and
+#: counted in an item's pass percentage, but never in a lesson's score, coins,
+#: completion or the lesson statistics (user decision, 2026-11-11).
+NON_LESSON_MODES = {SessionMode.EXTRA}
 
 #: Modes that may only be run on their assigned day.
 DAY_OF_ONLY_MODES = {SessionMode.PRETEST, SessionMode.TEST, SessionMode.POSTTEST}
@@ -46,6 +52,14 @@ class PracticeSession(models.Model):
     )
     lesson = models.ForeignKey("curriculum.Lesson", on_delete=models.PROTECT)
     mode = models.CharField(max_length=12, choices=SessionMode.choices)
+    focus_item = models.ForeignKey(
+        "curriculum.Item",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+        help_text="Extra practice only: the one item this session drills.",
+    )
     started_at = models.DateTimeField(auto_now_add=True)
     ended_at = models.DateTimeField(null=True, blank=True)
     completed = models.BooleanField(default=False)
@@ -64,7 +78,13 @@ class PracticeSession(models.Model):
         return self.mode in TONE_MARK_MODES
 
     @property
+    def is_lesson(self):
+        return self.mode not in NON_LESSON_MODES
+
+    @property
     def items(self):
+        if self.focus_item_id:
+            return [self.focus_item]
         return list(self.lesson.items.all())
 
     @property

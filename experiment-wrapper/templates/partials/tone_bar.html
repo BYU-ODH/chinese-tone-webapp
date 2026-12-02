@@ -1,0 +1,15 @@
+<div class="bar">
+  <div class="bar__head">
+    <span>Tone {{ row.tone }}</span>
+    {% if row.pct is None %}
+      <span class="muted" title="No tone {{ row.tone }} syllables in this set">&mdash;</span>
+    {% else %}
+      <span>{{ row.pct }}%</span>
+    {% endif %}
+  </div>
+  <div class="bar__track">
+    {% if row.pct is not None %}
+      <div class="bar__fill" style="width:{{ row.pct }}%;background:{{ row.color }}"></div>
+    {% endif %}
+  </div>
+</div>

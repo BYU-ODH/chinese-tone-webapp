@@ -20,7 +20,8 @@
  *   AISHELL3_PER_BAND=10 node scripts/fetch-aishell3.mjs   # re-sample, no re-download
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 
@@ -53,7 +54,7 @@ function download () {
 }
 
 /** content.txt line → { id, speaker, split, chars, pinyin[] } */
-function parseContent (split, text) {
+export function parseContent (split, text) {
   return text.trim().split('\n').map(line => {
     const [file, rest] = line.split('\t');
     const tokens = rest.trim().split(/\s+/);
@@ -84,4 +85,4 @@ function main () {
     `(${missing.length} not on disk); manifest ${join(DEST, 'sample.json')}`);
 }
 
-main();
+if (resolve(process.argv[1] || '') === fileURLToPath(import.meta.url)) main();

@@ -1,47 +1,86 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Your history — {{ site_name }}{% endblock %}
+{% block title %}Your stats — {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="page__head">
-  <h1 class="page__title">Your Account History and Statistics</h1>
-  <div class="coinline">
-    <span>Total Coins:</span>
-    <img src="{% static 'img/coin-gold.svg' %}" alt=""><span>{{ total_coins }}</span>
-  </div>
-</div>
+<h1 class="page__title">Your Account History and Statistics</h1>
 
-<div style="display:flex;gap:48px;align-items:flex-start;margin-top:48px;flex-wrap:wrap">
-  <section style="flex:1 1 520px;min-width:0">
-    <h2 class="list-heading" style="font-weight:400">Past Lessons</h2>
-    <table class="table">
-      <thead>
-        <tr>
-          <th>Lesson</th><th>Status</th><th>Score</th>
-          <th>Results</th><th>Time</th><th>Coins</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in rows %}
-          <tr>
-            <td class="table__lesson">
-              <a href="{% url 'session_summary' row.session.id %}">Lesson {{ row.lesson.number }}</a>
-            </td>
-            <td class="{% if row.session.completed %}status--completed{% else %}status--unfinished{% endif %}">
-              {{ row.status }}
-            </td>
-            <td>{% if row.score_pct is not None %}{{ row.score_pct }}%{% else %}—{% endif %}</td>
-            <td>{{ row.passed }}/{{ row.total }}</td>
-            <td>{{ row.time_display }}</td>
-            <td>{{ row.coins }}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="6" class="muted">No practice sessions yet.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+<div class="history">
+  <section class="history__lessons">
+    <h2 class="list-heading">Past Lessons</h2>
+    <ul class="lessoncards">
+      {% for row in stats.rows %}
+        <li class="lessoncard">
+          <button class="lessoncard__open" type="button"
+                  data-summary-url="{% url 'session_summary' row.session.id %}?partial=1"
+                  data-summary-title="Lesson {{ row.lesson.number }} Practice Summary">
+            <span class="lessoncard__name">
+              <strong>Lesson {{ row.lesson.number }}</strong>
+              <span class="lessoncard__status">{{ row.status }}</span>
+            </span>
+            <span class="lessoncard__cell"><small>Score</small>{% if row.score_pct is not None %}{{ row.score_pct }}%{% else %}—{% endif %}</span>
+            <span class="lessoncard__cell"><small>Results</small>{{ row.passed }}/{{ row.total }}</span>
+            <span class="lessoncard__cell"><small>Time</small>{{ row.time_display }}</span>
+            <span class="lessoncard__cell"><small>Coins Earned</small>
+              <span class="coins">
+                <img src="{% static 'img/coin-gold.svg' %}" alt="gold">{{ row.gold }}
+                <img src="{% static 'img/coin-silver.svg' %}" alt="silver">{{ row.silver }}
+              </span>
+            </span>
+          </button>
+          <a class="lessoncard__again" href="{% url 'lesson_detail' row.lesson.slug %}"
+             title="Practice Lesson {{ row.lesson.number }} again" aria-label="Practice Lesson {{ row.lesson.number }} again">
+            <img src="{% static 'img/replay.svg' %}" alt="">
+          </a>
+        </li>
+      {% empty %}
+        <li class="muted">No lessons yet.</li>
+      {% endfor %}
+    </ul>
   </section>
 
-  {% include "partials/stats_panel.html" with score_label="Avg Score" results_label="Sessions" time_label="Avg Time" score_pct=avg_score|default:0 passed=sessions_count total=sessions_count time_display=avg_time_display donut=donut %}
+  <section class="history__stats">
+    <div class="coinline coinline--sm">
+      <span>Total Coins:</span>
+      <img src="{% static 'img/coin-gold.svg' %}" alt="gold coins"><span>{{ stats.gold }}</span>
+      <img src="{% static 'img/coin-silver.svg' %}" alt="silver coins"><span>{{ stats.silver }}</span>
+    </div>
+    {% include "partials/stats_panel.html" with score_label="Avg Score" results_label="Avg Results" time_label="Avg Time Per Lesson" score_pct=stats.score_pct passed=stats.passed total=stats.total time_display=stats.time_display tone_rows=stats.tone_rows mix=stats.mix donut=stats.donut pie_labels=stats.pie_labels %}
+  </section>
 </div>
+
+<dialog class="summary-dialog" id="summary-dialog">
+  <form method="dialog">
+    <button class="closebtn" type="submit" aria-label="Close">
+      <img src="{% static 'img/close.svg' %}" alt="" width="24" height="24">
+    </button>
+  </form>
+  <h2 class="summary-dialog__title" data-el="title"></h2>
+  <div data-el="body"></div>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // A past lesson opens its summary in a pop-up (Figma Frame 135).
+  const summaryDialog = document.getElementById('summary-dialog');
+  document.addEventListener('click', async (event) => {
+    const opener = event.target.closest('[data-summary-url]');
+    if (!opener) return;
+    summaryDialog.querySelector('[data-el="title"]').textContent = opener.dataset.summaryTitle;
+    const body = summaryDialog.querySelector('[data-el="body"]');
+    body.textContent = 'Loading…';
+    summaryDialog.showModal();
+    try {
+      const response = await fetch(opener.dataset.summaryUrl);
+      if (!response.ok) throw new Error(`server said ${response.status}`);
+      body.innerHTML = await response.text();
+    } catch (err) {
+      body.textContent = "Couldn't load that summary.";
+    }
+  });
+  summaryDialog.addEventListener('click', (event) => {
+    if (event.target === summaryDialog) summaryDialog.close();
+  });
+</script>
 {% endblock %}

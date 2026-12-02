@@ -7,6 +7,7 @@ client: this is graded data that gates lesson completion, so the browser does
 not get to assert it.
 """
 
+import math
 from collections import OrderedDict
 
 from django.db import transaction
@@ -20,7 +21,7 @@ PASSING_VERDICTS = {"good"}
 VERDICT_RANK = {"good": 3, "close": 2, "bad": 1, "uncertain": 0}
 
 VERDICT_LABEL = {
-    "good": "Nice!",
+    "good": "Great Job!",  # Ready for Dev (Frame 132); was "Nice!"
     "close": "Almost",
     "bad": "Try Again",
     "uncertain": "Not heard",
@@ -174,6 +175,37 @@ def verdict_mix(attempts):
         }
         for key, label in (("good", "Great"), ("close", "Almost"), ("bad", "Keep trying"))
     ]
+
+
+def pie_labels(mix):
+    """
+    Where each slice's percentage sits in the pie (Figma prints it inside the
+    slice): left/top as percentages of the pie's box, at the slice's middle
+    angle, clockwise from 12 o'clock like the conic-gradient. Slivers under 5%
+    get no label — there is no room for one.
+    """
+    import math
+
+    out = []
+    cursor = 0.0
+    for slice_ in mix:
+        pct = slice_["pct"]
+        if pct <= 0:
+            continue
+        mid = (cursor + pct / 2) / 100 * 2 * math.pi
+        cursor += pct
+        if pct < 5:
+            continue
+        # A whole pie has no "middle of the slice" to aim at: centre it.
+        r = 0 if pct >= 99 else 30
+        out.append(
+            {
+                "pct": pct,
+                "left": round(50 + r * math.sin(mid), 1),
+                "top": round(50 - r * math.cos(mid), 1),
+            }
+        )
+    return out
 
 
 def donut_gradient(mix):

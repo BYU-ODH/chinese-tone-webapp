@@ -1,14 +1,12 @@
 """Landing, dashboard, and account history."""
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Sum
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import redirect, render
 from django.utils import timezone
 
-from curriculum.models import Course, Lesson
-from practice.models import ItemAttempt, PracticeSession, SessionMode
-from practice.scoring import donut_gradient, tone_breakdown, verdict_mix
-from rewards.models import Wallet
+from curriculum.models import Item, Lesson
+from practice.models import NON_LESSON_MODES, PracticeSession, SessionMode
+from practice.stats import item_pass_rates, overall_stats, pass_color
 
 from .lesson_path import build_path
 from .models import LessonAssignment, LessonProgress
@@ -38,7 +36,7 @@ def _current_lesson(lessons, statuses):
 DEFAULT_COURSE = "mandarin-1"
 
 
-def _course_lessons(participant=None):
+def course_lessons(participant=None):
     """Only the learner's own course appears on the path."""
     slug = participant.cohort.course.slug if participant else DEFAULT_COURSE
     return list(Lesson.objects.filter(course__slug=slug))
@@ -47,7 +45,7 @@ def _course_lessons(participant=None):
 def landing(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
-    lessons = _course_lessons()
+    lessons = course_lessons()
     statuses = {lesson.id: LessonProgress.Status.LOCKED for lesson in lessons}
     if lessons:
         statuses[lessons[0].id] = LessonProgress.Status.AVAILABLE
@@ -58,7 +56,6 @@ def landing(request):
         {
             "path": build_path(lessons, current.id if current else None, statuses),
             "first_lesson": lessons[0] if lessons else None,
-            "hide_nav_links": True,
         },
     )
 
@@ -66,7 +63,7 @@ def landing(request):
 @login_required
 def dashboard(request):
     participant = getattr(request.user, "participant", None)
-    lessons = _course_lessons(participant)
+    lessons = course_lessons(participant)
     statuses = _statuses_for(participant, lessons)
     current = _current_lesson(lessons, statuses)
 
@@ -82,6 +79,7 @@ def dashboard(request):
     todays_lesson = todays_assignment.lesson if todays_assignment else current
     previous_session = (
         PracticeSession.objects.filter(participant=participant, completed=True)
+        .exclude(mode__in=NON_LESSON_MODES)
         .exclude(lesson=todays_lesson)
         .select_related("lesson")
         .first()
@@ -98,66 +96,73 @@ def dashboard(request):
             "todays_mode": todays_assignment.mode if todays_assignment else SessionMode.PRACTICE,
             "previous_session": previous_session,
             "path": build_path(lessons, todays_lesson.id if todays_lesson else None, statuses),
+            "stats": overall_stats(participant) if participant else None,
         },
     )
 
 
 @login_required
 def history(request):
+    """Stats: one card per past lesson session, and the overall statistics."""
     participant = getattr(request.user, "participant", None)
     if participant is None:
         return redirect("dashboard")
+    return render(request, "study/history.html", {"stats": overall_stats(participant)})
 
-    sessions = list(
-        PracticeSession.objects.filter(participant=participant)
-        .select_related("lesson")
-        .order_by("-started_at")
-    )
-    attempts = list(
-        ItemAttempt.objects.filter(session__participant=participant).prefetch_related("syllables")
-    )
+
+SORTS = {
+    "lesson": "Lesson order",
+    "weakest": "Weakest first",
+    "recent": "Recently practised",
+}
+
+
+@login_required
+def all_items(request):
+    """
+    All Words / All Sentences: every item in the learner's open lessons, with
+    a dot coloured by pass percentage (see practice.stats.item_pass_rates).
+    """
+    participant = getattr(request.user, "participant", None)
+    lessons = course_lessons(participant)
+    statuses = _statuses_for(participant, lessons)
+    open_ids = [l.id for l in lessons if statuses[l.id] != LessonProgress.Status.LOCKED]
+    rates = item_pass_rates(participant)
 
     rows = []
-    total_seconds = 0
-    scored_sessions = 0
-    score_total = 0.0
-    for session in sessions:
-        best = session.best_attempts()
-        passed = sum(1 for a in best if a.passed)
-        seconds = session.duration_seconds or 0
-        total_seconds += seconds
-        if session.score is not None:
-            score_total += session.score
-            scored_sessions += 1
+    for item in Item.objects.filter(lesson_id__in=open_ids).select_related("lesson"):
+        rate = rates.get(item.id)
+        pct = rate["pct"] if rate else None
         rows.append(
             {
-                "session": session,
-                "lesson": session.lesson,
-                "status": "Completed" if session.completed else "Unfinished",
-                "score_pct": round(100 * session.score) if session.score is not None else None,
-                "passed": passed,
-                "total": len(session.items),
-                "time_display": f"{int(seconds) // 60}:{int(seconds) % 60:02d}",
-                "coins": session.coins_earned,
+                "item": item,
+                "pinyin": item.pinyin_display,
+                "pct": pct,
+                "tries": rate["tries"] if rate else 0,
+                "last": rate["last"] if rate else None,
+                "color": pass_color(pct),
+                "order": (item.lesson.number, item.order),
             }
         )
 
-    wallet = Wallet.objects.filter(participant=participant).first()
-    avg_score = round(100 * score_total / scored_sessions) if scored_sessions else None
-    avg_seconds = round(total_seconds / len(sessions)) if sessions else 0
-    mix = verdict_mix(attempts)
+    sort = request.GET.get("sort", "lesson")
+    if sort not in SORTS:
+        sort = "lesson"
+    if sort == "weakest":
+        # Never-practised items last: there is nothing to say about them yet.
+        rows.sort(key=lambda r: (r["pct"] is None, r["pct"] or 0, r["order"]))
+    elif sort == "recent":
+        rows.sort(key=lambda r: (r["last"] is None, -(r["last"].timestamp() if r["last"] else 0)))
+    else:
+        rows.sort(key=lambda r: r["order"])
 
     return render(
         request,
-        "study/history.html",
+        "study/all_items.html",
         {
-            "rows": rows,
-            "tone_rows": tone_breakdown(attempts),
-            "mix": mix,
-            "donut": donut_gradient(mix),
-            "avg_score": avg_score,
-            "avg_time_display": f"{avg_seconds // 60}:{avg_seconds % 60:02d}",
-            "total_coins": wallet.coins if wallet else 0,
-            "sessions_count": len(sessions),
+            "words": [r for r in rows if r["item"].kind == Item.Kind.WORD],
+            "sentences": [r for r in rows if r["item"].kind == Item.Kind.SENTENCE],
+            "sort": sort,
+            "sorts": SORTS,
         },
     )
