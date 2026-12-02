@@ -1,0 +1,24 @@
+[Unit]
+Description=Run the Tone Tiger experiment app for @APP_NAME@
+
+[Container]
+ContainerName=@APP_NAME@
+Image=@BUILD_IMAGE_TAG@
+PublishPort=127.0.0.1:@HOST_PORT@:8000
+Volume=@APP_ROOT@/data:/app/experiment-wrapper/data
+Volume=@APP_ROOT@/media:/app/experiment-wrapper/media
+Volume=@APP_ROOT@/staticfiles:/app/experiment-wrapper/staticfiles
+Volume=@APP_ROOT@/config/secret_settings.py:/app/experiment-wrapper/config/secret_settings.py:ro
+Environment=EXPERIMENT_DB_DIR=/app/experiment-wrapper/data
+Environment=WORKERS=@WORKERS@
+Environment=THREADS=@THREADS@
+LogDriver=journald
+Pull=never
+SecurityLabelDisable=true
+
+[Service]
+Restart=always
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target

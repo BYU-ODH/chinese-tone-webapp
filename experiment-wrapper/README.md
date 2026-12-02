@@ -37,6 +37,8 @@ Log in as `student` / `tonetiger`, or `teacher` / `tonetiger` for `/admin/`.
 uv run python manage.py test
 ```
 
+Server deployment (Podman, Apache, pull-based deploys) is in [`DEPLOY.md`](DEPLOY.md).
+
 ## Apps
 
 - **`curriculum`** — `Course`, `Lesson`, `Item`, `ItemSyllable`. `ItemSyllable`
