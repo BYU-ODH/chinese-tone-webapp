@@ -56,11 +56,11 @@ Install Podman and create a dedicated Unix user for the application:
 ```bash
 sudo useradd \
   --create-home \
-  --home-dir /home/tonetiger-dev \
+  --home-dir /home/chinesetones \
   --shell /bin/bash \
-  tonetiger-dev
+  chinesetones
 
-sudo loginctl enable-linger tonetiger-dev
+sudo loginctl enable-linger chinesetones
 ```
 
 The deploy user's home directory lives under `/home/` so that Podman's
@@ -81,10 +81,10 @@ Create `/srv/<deploy-user>/` (owned by the deploy user) and clone the
 repository into `/srv/<deploy-user>/<repo-name>`:
 
 ```bash
-sudo install -d -o tonetiger-dev -g tonetiger-dev /srv/tonetiger-dev
-sudo -iu tonetiger-dev
-git clone https://github.com/BYU-ODH/chinese-tone-webapp.git /srv/tonetiger-dev/chinese-tone-webapp
-cd /srv/tonetiger-dev/chinese-tone-webapp/experiment-wrapper
+sudo install -d -o chinesetones -g chinesetones /srv/chinesetones
+sudo -iu chinesetones
+git clone https://github.com/BYU-ODH/chinese-tone-webapp.git /srv/chinesetones/chinese-tone-webapp
+cd /srv/chinesetones/chinese-tone-webapp/experiment-wrapper
 git checkout main
 ```
 
@@ -102,8 +102,8 @@ other services) is readable only by the deploy user.
 
 Edit `.env` and set at least:
 
-- `DEPLOY_USER=tonetiger-dev`
-- `APP_NAME=tonetiger-dev`
+- `DEPLOY_USER=chinesetones`
+- `APP_NAME=chinesetones`
 - `HOST_PORT=8011`. Pick a port nothing else on the host uses; other apps'
   instances may already hold 8001 and up.
 - `BRANCH=main` to pin (typical for prod/staging), or leave blank to track whatever branch is currently checked out (typical for dev: `git checkout other-branch` and the next poll redeploys)
@@ -117,10 +117,10 @@ touching the wrong instance.
 
 `APP_NAME` becomes all of the following:
 
-- The container systemd user service name: `tonetiger-dev.service`
-- The deploy timer/service: `tonetiger-dev-deploy.timer` / `tonetiger-dev-deploy.service`
-- The Podman container name: `tonetiger-dev`
-- The local image tag: `localhost/tonetiger-dev:latest`
+- The container systemd user service name: `chinesetones.service`
+- The deploy timer/service: `chinesetones-deploy.timer` / `chinesetones-deploy.service`
+- The Podman container name: `chinesetones`
+- The local image tag: `localhost/chinesetones:latest`
 
 `BRANCH` controls what the deploy timer tracks:
 
@@ -187,9 +187,9 @@ bash deploy/deploy.sh
 
 `install_quadlet.sh` creates or updates:
 
-- `~/.config/containers/systemd/tonetiger-dev.container`
+- `~/.config/containers/systemd/chinesetones.container`
 
-The first `deploy.sh` builds the image and starts `tonetiger-dev.service`. The
+The first `deploy.sh` builds the image and starts `chinesetones.service`. The
 service can't start before an image exists, because the Quadlet sets
 `Pull=never`. The deploy script builds the image directly with `podman
 build` (`.build` Quadlet units require Podman 5.0+; we target older hosts).
@@ -202,9 +202,9 @@ bash deploy/install_deploy_timer.sh
 
 This renders and installs:
 
-- `~/.config/systemd/user/tonetiger-dev-deploy.service`, a oneshot service
+- `~/.config/systemd/user/chinesetones-deploy.service`, a oneshot service
   that runs `deploy/poll-and-deploy.sh`.
-- `~/.config/systemd/user/tonetiger-dev-deploy.timer`, which fires the
+- `~/.config/systemd/user/chinesetones-deploy.timer`, which fires the
   service 30s after boot and every 60s thereafter.
 
 The installer also runs `systemctl --user daemon-reload` and
@@ -273,9 +273,9 @@ next timer tick picks it up.
 ### Watching deploys
 
 ```bash
-sudo -iu tonetiger-dev
-systemctl --user status tonetiger-dev-deploy.timer
-journalctl --user -u tonetiger-dev-deploy.service -f
+sudo -iu chinesetones
+systemctl --user status chinesetones-deploy.timer
+journalctl --user -u chinesetones-deploy.service -f
 ```
 
 ### Forcing a deploy now
@@ -283,8 +283,8 @@ journalctl --user -u tonetiger-dev-deploy.service -f
 To poll now instead of waiting for the next tick:
 
 ```bash
-sudo -iu tonetiger-dev
-systemctl --user start tonetiger-dev-deploy.service
+sudo -iu chinesetones
+systemctl --user start chinesetones-deploy.service
 ```
 
 That still deploys only if the app's files changed. To rebuild and
@@ -292,8 +292,8 @@ restart regardless (for example after a failed build, or to pick up a
 changed `.env`):
 
 ```bash
-sudo -iu tonetiger-dev
-cd /srv/tonetiger-dev/chinese-tone-webapp/experiment-wrapper
+sudo -iu chinesetones
+cd /srv/chinesetones/chinese-tone-webapp/experiment-wrapper
 bash deploy/deploy.sh
 ```
 
@@ -303,13 +303,13 @@ If `BRANCH` is left blank in `.env`, the timer follows the currently
 checked-out branch. To redirect the deployment to a different branch:
 
 ```bash
-sudo -iu tonetiger-dev
-cd /srv/tonetiger-dev/chinese-tone-webapp
+sudo -iu chinesetones
+cd /srv/chinesetones/chinese-tone-webapp
 git fetch origin
 git checkout other-branch
 # next timer tick (≤60s) will fetch origin/other-branch and deploy it,
 # or force it now:
-systemctl --user start tonetiger-dev-deploy.service
+systemctl --user start chinesetones-deploy.service
 ```
 
 ### Hotfixing a pinned deployment
@@ -325,10 +325,10 @@ yet, push a hotfix branch to `origin` and temporarily repoint `BRANCH` in
 git push origin hotfix-urgent-thing
 
 # 2. On the server: point the timer at the hotfix branch.
-sudo -iu tonetiger-dev
-cd /srv/tonetiger-dev/chinese-tone-webapp/experiment-wrapper
+sudo -iu chinesetones
+cd /srv/chinesetones/chinese-tone-webapp/experiment-wrapper
 sed -i 's/^BRANCH=.*/BRANCH=hotfix-urgent-thing/' .env
-systemctl --user start tonetiger-dev-deploy.service  # deploy now
+systemctl --user start chinesetones-deploy.service  # deploy now
 ```
 
 Once the fix has been merged back into the normal release branch and
@@ -337,10 +337,10 @@ that branch contains everything the hotfix had, restore the original
 branch:
 
 ```bash
-sudo -iu tonetiger-dev
-cd /srv/tonetiger-dev/chinese-tone-webapp/experiment-wrapper
+sudo -iu chinesetones
+cd /srv/chinesetones/chinese-tone-webapp/experiment-wrapper
 sed -i 's/^BRANCH=.*/BRANCH=main/' .env
-systemctl --user start tonetiger-dev-deploy.service
+systemctl --user start chinesetones-deploy.service
 ```
 
 Don't leave a deployment pointed at a hotfix branch. Future merges to
@@ -349,23 +349,23 @@ Don't leave a deployment pointed at a hotfix branch. Future merges to
 ## Viewing logs and status
 
 ```bash
-sudo -iu tonetiger-dev
-systemctl --user status tonetiger-dev.service
-journalctl --user -u tonetiger-dev.service -f
+sudo -iu chinesetones
+systemctl --user status chinesetones.service
+journalctl --user -u chinesetones.service -f
 ```
 
 ## Running management commands
 
 ```bash
-sudo -iu tonetiger-dev
-cd /srv/tonetiger-dev/chinese-tone-webapp/experiment-wrapper
+sudo -iu chinesetones
+cd /srv/chinesetones/chinese-tone-webapp/experiment-wrapper
 bash deploy/manage.sh showmigrations  # list migration status (applied vs pending)
 bash deploy/manage.sh shell           # open an interactive Django shell in the container
 ```
 
 ## Key configuration notes
 
-- **Dedicated Unix user**: The application runs under a dedicated Unix user (e.g. `tonetiger-dev`) with its home directory at `/home/<user>/` and its checkout at `/srv/<user>/<repo-name>/`. The scripts enforce this with `DEPLOY_USER` and a checkout ownership check.
+- **Dedicated Unix user**: The application runs under a dedicated Unix user (e.g. `chinesetones`) with its home directory at `/home/<user>/` and its checkout at `/srv/<user>/<repo-name>/`. The scripts enforce this with `DEPLOY_USER` and a checkout ownership check.
 - **Pull-based deploys**: The deploy timer runs entirely inside the deploy user's own `systemd --user` instance, so there is no external runner with a hardened mount namespace fighting Podman, Quadlet, or rootless container storage. `loginctl enable-linger <user>` is required for the timer to fire when no one is logged in.
 - **Build context is the repo root**: The image needs `docs/` (the tone engine) as well as `experiment-wrapper/`. The repo root also holds large, untracked research data (`tone_perfect/`, `ToneAudio_*/`, audio zips, TTS output) that must never enter an image. `.containerignore` therefore ignores everything and allows only `docs/` and `experiment-wrapper/` back in. `deploy.sh` passes it with `--ignorefile` because it isn't at the context root.
 - **Restrictive file permissions**: `.env`, `config/secret_settings.py`, and the SQLite database files are kept at `chmod 600`, and `data/` and `media/attempts/` at `chmod 700`. Secrets, the database and learners' recordings are readable only by the deploy user. `install_quadlet.sh` and the entrypoint reapply these on every deploy and start.
