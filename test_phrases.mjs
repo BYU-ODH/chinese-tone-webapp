@@ -10,7 +10,8 @@
  *
  * What this is actually guarding:
  *   1. The curriculum's STORED surfaceTones can't drift from what
- *      resolveSandhi() produces. sandhi.js is an authoring-time tool whose
+ *      resolveSandhi() produces — for phrases.js AND for every list that
+ *      scripts/build-curricula.mjs generated into curricula/. sandhi.js is an authoring-time tool whose
  *      output is committed by hand; without this check a rule change or a
  *      typo would silently drill learners against the wrong target.
  *   2. No shipped phrase contains an ambiguous 4+ T3 run. Three-long runs
@@ -28,6 +29,7 @@
 
 import { readFileSync } from 'node:fs';
 
+import { CURRICULA } from './docs/multi-syllable/curricula/index.js';
 import { PHRASES, citationTones, spokenPinyin, isSandhi, acceptedFor, isOptional }
   from './docs/multi-syllable/phrases.js';
 import { aggregate, buildAttemptDetail } from './docs/multi-syllable/result.js';
@@ -40,6 +42,31 @@ import {
 } from './docs/single-word/utterance.js';
 
 const DX = 0.01;
+
+// The built-in set plus every generated list, checked by the same rules.
+const LISTS = [{ id: 'phrases.js', phrases: PHRASES }];
+for (const c of CURRICULA) {
+  const { PHRASES: phrases } = await import(new URL(c.file, new URL('./docs/multi-syllable/curricula/', import.meta.url)));
+  LISTS.push({ id: c.id, phrases });
+}
+
+/**
+ * resolveSandhi() per clause, concatenated. Generated sentences store
+ * `clauses` because T3 sandhi doesn't cross punctuation (see
+ * build-curricula.mjs); everything else is one clause.
+ */
+function resolveStored (p) {
+  const out = { surfaceTones: [], acceptedTones: [], flags: [] };
+  let at = 0;
+  for (const n of p.clauses || [p.syllables.length]) {
+    const r = resolveSandhi(p.syllables.slice(at, at + n));
+    out.surfaceTones.push(...r.surfaceTones);
+    out.acceptedTones.push(...r.acceptedTones);
+    out.flags.push(...r.flags);
+    at += n;
+  }
+  return out;
+}
 
 let failures = 0;
 function check (cond, label) {
@@ -103,8 +130,9 @@ console.log('--- 1. Curriculum: stored tones match resolveSandhi() ---');
   let mismatched = 0;
   let acceptedMismatched = 0;
   let flagged = 0;
-  for (const p of PHRASES) {
-    const { surfaceTones, acceptedTones, flags } = resolveSandhi(p.syllables);
+  const all = LISTS.flatMap(l => l.phrases.map(p => ({ ...p, id: `${l.id}:${p.id}` })));
+  for (const p of all) {
+    const { surfaceTones, acceptedTones, flags } = resolveStored(p);
     if (JSON.stringify(surfaceTones) !== JSON.stringify(p.surfaceTones)) {
       mismatched++;
       console.log(`    ${p.id}: stored ${JSON.stringify(p.surfaceTones)} vs computed ${JSON.stringify(surfaceTones)}`);
@@ -120,32 +148,40 @@ console.log('--- 1. Curriculum: stored tones match resolveSandhi() ---');
     }
   }
   check(PHRASES.length > 0, `${PHRASES.length} phrases in the curriculum`);
+  check(LISTS.length > 1 && LISTS.every(l => l.phrases.length > 0),
+    `${LISTS.length - 1} generated curricula load, none empty (${all.length} phrases in total)`);
   check(mismatched === 0, 'every stored surfaceTones array matches resolveSandhi()');
   check(acceptedMismatched === 0,
     'every stored acceptedTones array matches resolveSandhi() (including the single-option ones)');
   check(flagged === 0,
     'no shipped phrase hits an ambiguous 4+ T3 run (those are still never guessed)');
-  check(PHRASES.every(p => p.surfaceTones.every((t, i) => acceptedFor(p, i)[0] === t)),
+  check(all.every(p => p.surfaceTones.every((t, i) => acceptedFor(p, i)[0] === t)),
     'the displayed tone is always the first accepted option');
 }
 
 console.log('\n--- 2. Curriculum: structural integrity ---');
 {
-  const ids = new Set();
-  let dupIds = 0, lengthMismatch = 0, badTone = 0, missingBase = 0, tooShort = 0;
-  for (const p of PHRASES) {
-    if (ids.has(p.id)) dupIds++;
-    ids.add(p.id);
-    if (p.surfaceTones.length !== p.syllables.length) lengthMismatch++;
-    if (p.syllables.length < 2) tooShort++;
-    for (const s of p.syllables) {
-      if (![0, 1, 2, 3, 4].includes(s.tone)) badTone++;
-      if (!s.base || !s.pinyin) missingBase++;
+  let dupIds = 0, lengthMismatch = 0, badTone = 0, missingBase = 0, badClauses = 0;
+  for (const { phrases } of LISTS) {
+    const ids = new Set();
+    for (const p of phrases) {
+      if (ids.has(p.id)) dupIds++;
+      ids.add(p.id);
+      if (p.surfaceTones.length !== p.syllables.length) lengthMismatch++;
+      if (p.clauses && p.clauses.reduce((a, b) => a + b, 0) !== p.syllables.length) badClauses++;
+      for (const s of p.syllables) {
+        if (![0, 1, 2, 3, 4].includes(s.tone)) badTone++;
+        if (!s.base || !s.pinyin) missingBase++;
+      }
     }
   }
-  check(dupIds === 0, 'phrase ids are unique');
+  check(dupIds === 0, 'phrase ids are unique within each list');
   check(lengthMismatch === 0, 'surfaceTones length matches syllable count for every phrase');
-  check(tooShort === 0, 'every phrase has at least 2 syllables (it is the MULTI-syllable app)');
+  check(badClauses === 0, 'every stored `clauses` adds up to the syllable count');
+  // The generated lists keep their one-syllable tone drills (八, 男 …), which
+  // the pipeline scores fine; the hand-built set is the multi-syllable showcase.
+  check(PHRASES.every(p => p.syllables.length >= 2),
+    'every built-in phrase has at least 2 syllables (it is the MULTI-syllable app)');
   check(badTone === 0, 'every citation tone is 0-4');
   check(missingBase === 0, 'every syllable has a base and a pinyin form');
 }
@@ -154,7 +190,7 @@ console.log('\n--- 3. Curriculum: every scored syllable has a real target band -
 {
   const targets = JSON.parse(readFileSync('./docs/single-word/targets.json', 'utf8'));
   let absent = 0, offModel = 0, scoredCount = 0;
-  for (const p of PHRASES) {
+  for (const p of LISTS.flatMap(l => l.phrases)) {
     p.syllables.forEach((s, i) => {
       const surfaceTone = p.surfaceTones[i];
       if (surfaceTone === 0) return;            // neutral: no band by design
