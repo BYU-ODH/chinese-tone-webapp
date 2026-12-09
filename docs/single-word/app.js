@@ -24,7 +24,7 @@ import {
   createRecorder, encodeWav, recordingFilename, downloadBlob
 } from './audio.js';
 import { ensureReady, analyzeWav, resynthesizeWithPitch } from './praat-engine.js';
-import { ensureDenoiseReady, denoise } from './denoise.js';
+import { ensureDenoiseReady, analysisWav } from './denoise.js';
 import { extractFeatures, SpeakerNormalizer } from './features.js';
 import { buildCorrectedPitchPointsForSyllable, allScoredGood } from './pitch-correct.js';
 import { classify } from './classifier.js';
@@ -34,7 +34,8 @@ import { explainMatch } from './feedback.js';
 import { loadTargets, attestation } from './targets.js';
 import { WORDS } from './words.js';
 import { CalibrationSession, shouldCalibrate } from './calibration.js';
-import { CONFIG } from './config.js';
+import { CONFIG, onConfigChange, requiredAction } from './config.js';
+import { mountOptions } from './options-panel.js';
 
 // Show how well the word's syllable is attested in the training data (issue
 // #4): a tooltip on the pinyin, plus a faint dotted underline when fewer than
@@ -66,6 +67,7 @@ const UNCERTAIN_REASON_TEXT = {
 
 const state = {
   recorder: null,
+  recorderDsp: null,         // CONFIG.micDsp the open recorder was created with
   normalizer: new SpeakerNormalizer(),
   wordIdx: 0,
   lastWavBlob: null,
@@ -74,6 +76,11 @@ const state = {
   correctionPromise: null,   // in-flight resynthesis, shared by play + download
   micMeterRaf: 0,
   ready: false,
+  // The last graded take, kept so an Options change can re-score it in place:
+  // { samples, sampleRate, analysis, word, normalizer, graded }. `normalizer`
+  // is a snapshot from BEFORE the take was added to the running reference;
+  // re-scoring against the live one would count the take twice.
+  last: null,
   // CalibrationSession while a pass is running, else null. The sequencing
   // rules live in calibration.js, shared with the phrase app.
   calibration: null
@@ -89,6 +96,7 @@ const els = {
   calibrationBanner: $('calibration-banner'),
   calibrationProgress: $('calibration-progress'),
   calibrationSkip: $('calibration-skip'),
+  optionsSlot: $('options-slot'),
   practice: $('practice'),
   prevWord: $('prev-word'),
   nextWord: $('next-word'),
@@ -112,6 +120,9 @@ const els = {
 /* ------------------------------------------------------------------ */
 
 async function boot () {
+  // First, so saved settings are in force before anything reads CONFIG.
+  mountOptions(document, els.optionsSlot);
+  onConfigChange(onOptionsChange);
   try {
     setEngineStatus('loading', 'Loading analyzer…');
     // ensureDenoiseReady() never throws (denoising is an optional
@@ -155,9 +166,16 @@ function showError (msg) {
 /* ------------------------------------------------------------------ */
 
 async function ensureRecorder () {
+  // Mic constraints are fixed when the stream opens, so a changed micDsp
+  // option means reopening the microphone (see createRecorder).
+  if (state.recorder && state.recorderDsp !== CONFIG.micDsp) {
+    state.recorder.dispose();
+    state.recorder = null;
+  }
   if (state.recorder) return state.recorder;
   try {
     state.recorder = await createRecorder();
+    state.recorderDsp = CONFIG.micDsp;
     return state.recorder;
   } catch (err) {
     showError('Microphone access was denied or unavailable: ' + (err.message || err));
@@ -272,6 +290,7 @@ function bindPracticeHandlers () {
     els.feedback.innerHTML = '';
     enableRawPlayback(false);
     clearCorrection();
+    state.last = null;
   };
 
   const onRecordStop = async () => {
@@ -284,93 +303,38 @@ function bindPracticeHandlers () {
         return;
       }
 
-      // Snapshot for playback BEFORE analysis: analyzeWav transfers the
-      // ArrayBuffer to the Praat worker, which detaches it on this thread
-      // — a Blob built afterwards would be empty. Playback always uses
-      // this original, un-denoised capture; only the copy sent for
-      // analysis below is denoised (see denoise.js) — measured to help
-      // noisy recordings without regressing clean ones, but it's an
-      // enhancement to scoring, not to what the learner hears back.
+      // Playback always uses this original, un-denoised capture; only the
+      // copy analysisWav() builds for Praat is denoised (see denoise.js) —
+      // measured to help noisy recordings without regressing clean ones,
+      // but it's an enhancement to scoring, not to what the learner hears
+      // back. `samples` are kept too, so an Options change can re-run that.
       state.lastWavBlob = new Blob([wav], { type: 'audio/wav' });
       enableRawPlayback(true);
 
       els.feedback.innerHTML = '<span class="diagnostic">Listening…</span>';
 
       try {
-        let analysisWav = wav;
-        if (CONFIG.denoise) {
-          try {
-            const denoised = await denoise(samples, sampleRate);
-            analysisWav = encodeWav(denoised, sampleRate);
-          } catch (err) {
-            console.warn('Denoising unavailable, scoring original audio:', err);
-          }
-        }
-
-        const analysis = await analyzeWav(analysisWav);
-        const features = extractFeatures(analysis, state.normalizer);
+        const analysis = await analyzeWav(await analysisWav(samples, sampleRate));
         const word = currentWord();
-        const refs = buildReferences(word.tone);
-
-        // One match drives the mark, the band and the corrected playback, so
-        // none of the three can describe a different comparison than the others.
-        const match = features.voiced ? matchSyllable(features, refs) : null;
-        // Before an attempt the canvas shows the dominant realization; here it
-        // swaps to the one the learner actually matched.
-        const target = (match && match.ref) || refs[0] || null;
-
-        renderSyllable(els.canvas, { ref: target, match, features });
-
-        if (!features.voiced) {
-          els.feedback.innerHTML =
-            '<span class="badge uncertain">' + VERDICT_TEXT.uncertain.label + '</span>' +
-            '<div class="diagnostic">' +
-            (UNCERTAIN_REASON_TEXT[features.reason] || 'Try again.') +
-            '</div>';
-          return;
-        }
-
-        // Corrected-playback contour, built BEFORE the normalizer is updated
-        // below so it is anchored on the register this attempt was scored
-        // against — the same ordering, and the same reason, as the phrase
-        // trainer's. Only the pitch points are computed here; the resynthesis
-        // waits for a click (see playCorrected), so an attempt nobody asks to
-        // hear costs nothing. Not offered during calibration: those prompts
-        // aren't graded, so there is no verdict for a correction to belong to.
-        if (!isCalibrating()) {
-          state.correction = buildCorrectedPitchPointsForSyllable(
-            analysis, features, match, state.normalizer);
-          state.correctedWavBlob = null;
-          state.correctionPromise = null;
-          enableCorrectedPlayback(!!state.correction && !!state.lastWavBlob);
-          // A good attempt is left as recorded (pitch-correct.js), so say
-          // that rather than offering a "correction" identical to the take.
-          els.playFixedBtn.textContent = allScoredGood([match])
-            ? 'Already on target — nothing to correct'
-            : 'Play your corrected voice';
-        }
+        const graded = !isCalibrating();
+        const attempt = {
+          samples, sampleRate, analysis, word, graded,
+          normalizer: graded ? state.normalizer.clone() : state.normalizer
+        };
+        if (graded) state.last = attempt;
+        const features = showAttempt(attempt);
+        if (!features.voiced) return;
 
         // Update the running speaker reference with the filtered
         // subset of voiced frames (steady-state, loud, no octave errors).
         // The target tone feeds the trust gate's tone-diversity check.
+        // After scoring, so a take is judged against the register as it
+        // stood before it.
         state.normalizer.add(features.referenceFrames, word.tone);
-
-        if (isCalibrating()) {
-          advanceCalibration();
-          return;
-        }
-
-        // Geometry decides good/close/bad because geometry is what was drawn,
-        // and the tip is read off the same match (feedback.js). classify() only
-        // breaks ties on T3 identity, where geometry is weakest.
-        const cls = classify(word.tone, features);
-        const why = explainMatch(features, match, { targetTone: word.tone, classified: cls });
-        showVerdict(match ? match.verdict : 'uncertain', why, match);
+        if (!graded) advanceCalibration();
       } catch (err) {
         console.error(err);
-        els.feedback.innerHTML =
-          '<span class="badge uncertain">Couldn\'t analyze that</span>' +
-          '<div class="diagnostic">' + (err.message || 'Try again.') + '</div>';
+        showAnalysisError(err);
       }
   };
 
@@ -381,6 +345,104 @@ function bindPracticeHandlers () {
   els.playFixedBtn.addEventListener('click', playCorrected);
   els.saveBtn.addEventListener('click', downloadRecording);
   els.saveFixedBtn.addEventListener('click', downloadCorrected);
+}
+
+/**
+ * Score one analysed take against `normalizer` and show the result: canvas,
+ * verdict, and (graded takes only) the corrected-playback contour. Shared by a
+ * new recording and by re-scoring the kept take when an option changes, so
+ * the two can't disagree. Never adds to the speaker reference — only a new
+ * take does that, once (see onRecordStop). Returns the features.
+ */
+function showAttempt ({ analysis, word, normalizer, graded }) {
+  const features = extractFeatures(analysis, normalizer);
+  const refs = buildReferences(word.tone);
+
+  // One match drives the mark, the band and the corrected playback, so
+  // none of the three can describe a different comparison than the others.
+  const match = features.voiced ? matchSyllable(features, refs) : null;
+  // Before an attempt the canvas shows the dominant realization; here it
+  // swaps to the one the learner actually matched.
+  const target = (match && match.ref) || refs[0] || null;
+
+  renderSyllable(els.canvas, { ref: target, match, features });
+  // A re-score replaces whatever correction the previous scoring built.
+  if (graded) clearCorrection();
+
+  if (!features.voiced) {
+    els.feedback.innerHTML =
+      '<span class="badge uncertain">' + VERDICT_TEXT.uncertain.label + '</span>' +
+      '<div class="diagnostic">' +
+      (UNCERTAIN_REASON_TEXT[features.reason] || 'Try again.') +
+      '</div>';
+    return features;
+  }
+  // Calibration prompts aren't graded, so there is no verdict and no
+  // correction for one to belong to.
+  if (!graded) return features;
+
+  // Corrected-playback contour, anchored on the register this attempt was
+  // scored against (`normalizer`, from before the take was added) — the same
+  // ordering, and the same reason, as the phrase trainer's. Only the pitch
+  // points are computed here; the resynthesis waits for a click (see
+  // playCorrected), so an attempt nobody asks to hear costs nothing.
+  state.correction = buildCorrectedPitchPointsForSyllable(
+    analysis, features, match, normalizer);
+  enableCorrectedPlayback(!!state.correction && !!state.lastWavBlob);
+  // A good attempt is left as recorded (pitch-correct.js), so say
+  // that rather than offering a "correction" identical to the take.
+  els.playFixedBtn.textContent = allScoredGood([match])
+    ? 'Already on target — nothing to correct'
+    : 'Play your corrected voice';
+
+  // Geometry decides good/close/bad because geometry is what was drawn,
+  // and the tip is read off the same match (feedback.js). classify() only
+  // breaks ties on T3 identity, where geometry is weakest.
+  const cls = classify(word.tone, features);
+  const why = explainMatch(features, match, { targetTone: word.tone, classified: cls });
+  showVerdict(match ? match.verdict : 'uncertain', why, match);
+  return features;
+}
+
+function showAnalysisError (err) {
+  els.feedback.innerHTML =
+    '<span class="badge uncertain">Couldn\'t analyze that</span>' +
+    '<div class="diagnostic">' + escapeHtml(err.message || 'Try again.') + '</div>';
+}
+
+/*
+ * An Options change updates what is on screen at once, redoing only as much
+ * as the changed keys need (config.js's `applies`). 'record' changes wait for
+ * the next take; micDsp is picked up by ensureRecorder.
+ */
+function onOptionsChange (keys) {
+  const action = requiredAction(keys);
+  if (action === 'reanalyze') reanalyzeLast();
+  else if (action === 'rescore') rescoreLast();
+}
+
+function rescoreLast () {
+  // With no attempt on screen, display options still apply to the idle band.
+  if (state.last) showAttempt(state.last);
+  else renderTargetOnly(els.canvas, currentTarget(currentWord()));
+}
+
+/* Denoise + Praat again on the kept capture, then re-score. A later change,
+ * a new take or a word change makes this run's result stale; it is dropped. */
+async function reanalyzeLast () {
+  const attempt = state.last;
+  if (!attempt) return;
+  const run = attempt.run = (attempt.run || 0) + 1;
+  els.feedback.innerHTML = '<span class="diagnostic">Re-analysing…</span>';
+  try {
+    const analysis = await analyzeWav(await analysisWav(attempt.samples, attempt.sampleRate));
+    if (state.last !== attempt || attempt.run !== run) return;
+    attempt.analysis = analysis;
+    showAttempt(attempt);
+  } catch (err) {
+    console.error(err);
+    if (state.last === attempt && attempt.run === run) showAnalysisError(err);
+  }
 }
 
 /*
@@ -464,13 +526,18 @@ function ensureCorrectedWav () {
   enableCorrectedPlayback(false);
   btn.textContent = 'Correcting…';
 
+  // An Options change or a new take can replace the correction while this
+  // runs; a result for a superseded one is dropped, not cached.
+  const correction = state.correction;
+  const current = () => state.correction === correction;
   state.correctionPromise = (async () => {
     try {
       // resynthesizeWithPitch TRANSFERS its buffer to the worker, so this has
       // to be a fresh copy from the Blob — the original capture buffer was
       // already detached by the analysis pass.
       const source = await state.lastWavBlob.arrayBuffer();
-      const wav = await resynthesizeWithPitch(source, state.correction.points);
+      const wav = await resynthesizeWithPitch(source, correction.points);
+      if (!current()) return null;
       state.correctedWavBlob = new Blob([wav], { type: 'audio/wav' });
       btn.textContent = 'Play your corrected voice';
       enableCorrectedPlayback(true);
@@ -479,10 +546,10 @@ function ensureCorrectedWav () {
       console.error('Pitch correction failed:', err);
       // Say so rather than leaving controls that silently do nothing; the
       // next attempt re-enables them.
-      btn.textContent = 'Correction unavailable';
+      if (current()) btn.textContent = 'Correction unavailable';
       return null;
     } finally {
-      state.correctionPromise = null;
+      if (current()) state.correctionPromise = null;
     }
   })();
   return state.correctionPromise;
@@ -575,6 +642,7 @@ function refreshWord () {
   els.feedback.innerHTML = '';
   enableRawPlayback(false);
   state.lastWavBlob = null;
+  state.last = null;
   clearCorrection();
   renderTargetOnly(els.canvas, currentTarget(w));
 }
