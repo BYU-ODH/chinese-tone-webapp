@@ -12,7 +12,8 @@
  *   const level = rec.getMicLevel();   // 0..1, smoothed RMS
  *   rec.dispose();
  *
- * echoCancellation/noiseSuppression/autoGainControl default to false —
+ * echoCancellation/noiseSuppression/autoGainControl default to false
+ * (CONFIG.micDsp, config.js) —
  * the production app (app.js) has always called createRecorder() with no
  * args, relying on these defaults, with zero explanatory comment anywhere
  * in git history for why (flagged in DISCUSSION_REMINDERS.md; likely
@@ -22,6 +23,8 @@
  * through the unmodified analysis pipeline, to resolve this with a
  * measurement instead of an assumption.
  */
+
+import { CONFIG } from './config.js';
 
 const WORKLET_SOURCE = `
 class RecorderProcessor extends AudioWorkletProcessor {
@@ -49,7 +52,8 @@ registerProcessor('recorder-processor', RecorderProcessor);
 `;
 
 /*
- * How long capture continues after the learner releases the button, seconds.
+ * How long capture continues after the learner releases the button:
+ * CONFIG.postRollSec, 0.05 s by default.
  *
  * Releasing a beat early — before the last syllable has finished — is an
  * ordinary push-and-hold slip, and audio after a stopped capture does not
@@ -65,15 +69,16 @@ registerProcessor('recorder-processor', RecorderProcessor);
  * cutting it meant cutting a fixed 100 ms of whatever preceded it, which was
  * the end of the word whenever the learner released on time.
  */
-const POST_ROLL_SEC = 0.05;
 
-/* Fade at the very end of the clip so the cut doesn't itself click on playback. */
-const END_FADE_SEC = 0.010;
-
+/*
+ * Constraints are read when the recorder is CREATED, so a host must reopen the
+ * microphone for a CONFIG.micDsp change to take effect. Explicit arguments
+ * (audio-ab-test.js opens both conditions side by side) win over CONFIG.
+ */
 export async function createRecorder ({
-  echoCancellation = false,
-  noiseSuppression = false,
-  autoGainControl = false
+  echoCancellation = CONFIG.micDsp,
+  noiseSuppression = CONFIG.micDsp,
+  autoGainControl = CONFIG.micDsp
 } = {}) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     throw new Error('Microphone API unavailable in this browser.');
@@ -143,12 +148,12 @@ export async function createRecorder ({
       return { wav: null, sampleRate: audioCtx.sampleRate, durationSec: 0 };
     }
 
-    // Keep capturing past release (POST_ROLL_SEC), then stop the worklet
+    // Keep capturing past release (CONFIG.postRollSec), then stop the worklet
     // and drain the messages still in flight. AudioWorklet posts at
     // ~128-sample granularity (~3 ms), so 60 ms of drain is generous.
     stopping = true;
     try {
-      await new Promise(r => setTimeout(r, POST_ROLL_SEC * 1000));
+      await new Promise(r => setTimeout(r, CONFIG.postRollSec * 1000));
       recorder.port.postMessage({ type: 'stop' });
       await new Promise(r => setTimeout(r, 60));
     } finally {
@@ -167,16 +172,17 @@ export async function createRecorder ({
     chunks = [];
 
     // Trim the press transient: the trackpad/key click on press leaks into
-    // the mic, and 80 ms off the head covers it. The tail is kept whole
-    // (see POST_ROLL_SEC). If the recording is too short, return null and
-    // let the caller prompt for another try.
-    const trimHead = Math.round(0.080 * sampleRate);
+    // the mic, and 80 ms (CONFIG.headTrimSec) off the head covers it. The
+    // tail is kept whole (see CONFIG.postRollSec). If the recording is too short,
+    // return null and let the caller prompt for another try.
+    const trimHead = Math.round(CONFIG.headTrimSec * sampleRate);
     const usable = total - trimHead;
-    if (usable < Math.round(0.100 * sampleRate)) {
+    if (usable < Math.round(CONFIG.minUsableSec * sampleRate)) {
       return { wav: null, sampleRate, durationSec: total / sampleRate };
     }
     const samples = all.subarray(trimHead, trimHead + usable);
-    const fade = Math.min(samples.length, Math.round(END_FADE_SEC * sampleRate));
+    // Fade the very end so the cut doesn't itself click on playback.
+    const fade = Math.min(samples.length, Math.round(CONFIG.endFadeSec * sampleRate));
     for (let i = 0; i < fade; i++) {
       samples[samples.length - 1 - i] *= i / fade;
     }

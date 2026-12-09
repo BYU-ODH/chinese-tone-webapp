@@ -22,7 +22,8 @@
  * timing in app.js.
  */
 import { prepUtterance, extractSyllableFeatures } from './features.js';
-import { segmentSyllablesGuided } from './segmentation.js';
+import { segmentSyllablesGuided, segmentSyllables, evenSplit } from './segmentation.js';
+import { CONFIG } from './config.js';
 import { classify } from './classifier.js';
 import { buildReferences, matchUtterance } from './tone-match.js';
 import { explainMatch } from './feedback.js';
@@ -68,10 +69,24 @@ export function extractUtteranceFeatures (analysis, normalizer, targetTones, acc
   // passed through read-only here — segmentation never calls .add(), so
   // this doesn't affect the register reference, only which candidate spans
   // get scored against which target tone during the boundary search.
-  const { spans, method } = segmentSyllablesGuided(prep, targetTones, normalizer, { acceptedTones });
+  // CONFIG.segmenter lets a researcher compare it against the two baselines.
+  const { spans, method } = segment(analysis, prep, targetTones, normalizer, acceptedTones);
   const syllables = spans.map(span => extractSyllableFeatures(prep, span, normalizer));
 
   return { voiced: true, syllables, spans, segmentation: { method } };
+}
+
+/* The segmenter CONFIG.segmenter names. Every branch returns
+ * { spans, method } over rawSpan, so callers cannot tell them apart. */
+function segment (analysis, prep, targetTones, normalizer, acceptedTones) {
+  const { start, end } = prep.rawSpan;
+  if (CONFIG.segmenter === 'peaks') {
+    return segmentSyllables(analysis.intensity, analysis.pitch, targetTones.length, prep.rawSpan);
+  }
+  if (CONFIG.segmenter === 'even') {
+    return { spans: evenSplit(start, end, Math.max(1, targetTones.length)), method: 'even-split' };
+  }
+  return segmentSyllablesGuided(prep, targetTones, normalizer, { acceptedTones });
 }
 
 /**

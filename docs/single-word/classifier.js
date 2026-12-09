@@ -26,6 +26,8 @@
  *   T4 (high falling)  c0≈+1,    c1≈-5,    c2≈0
  */
 
+import { CONFIG } from './config.js';
+
 /** Squash to [0, 1]: 1 when |x - center| <= 0, falling linearly to 0 at width. */
 function bell (x, center, width) {
   return Math.max(0, 1 - Math.abs(x - center) / width);
@@ -235,9 +237,12 @@ export function classify (target, features) {
     }
   }
 
+  // Thresholds are CONFIG.classifierGoodScore / classifierCloseScore (0.72 /
+  // 0.50); they decide what the learner sees only under CONFIG.verdictModel
+  // 'classifier' (tone-match.js).
   let verdict;
-  if (targetScore >= 0.72 && bestTone === target) verdict = 'good';
-  else if (targetScore >= 0.50) verdict = 'close';
+  if (targetScore >= CONFIG.classifierGoodScore && bestTone === target) verdict = 'good';
+  else if (targetScore >= CONFIG.classifierCloseScore) verdict = 'close';
   else verdict = 'bad';
 
   const diagnostic = (verdict === 'good')

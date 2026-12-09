@@ -34,6 +34,7 @@ import { explainMatch } from './feedback.js';
 import { loadTargets, attestation } from './targets.js';
 import { WORDS } from './words.js';
 import { CalibrationSession, shouldCalibrate } from './calibration.js';
+import { CONFIG } from './config.js';
 
 // Show how well the word's syllable is attested in the training data (issue
 // #4): a tooltip on the pinyin, plus a faint dotted underline when fewer than
@@ -276,7 +277,7 @@ function bindPracticeHandlers () {
   const onRecordStop = async () => {
       if (!state.recorder) return;
       const { wav, durationSec, samples, sampleRate } = await state.recorder.stop();
-      if (!wav || durationSec < 0.15) {
+      if (!wav || durationSec < CONFIG.minDurationSec) {
         els.feedback.innerHTML =
           '<span class="badge uncertain">Couldn\'t hear that</span>' +
           '<div class="diagnostic">Hold the button while you say the word.</div>';
@@ -297,11 +298,13 @@ function bindPracticeHandlers () {
 
       try {
         let analysisWav = wav;
-        try {
-          const denoised = await denoise(samples, sampleRate);
-          analysisWav = encodeWav(denoised, sampleRate);
-        } catch (err) {
-          console.warn('Denoising unavailable, scoring original audio:', err);
+        if (CONFIG.denoise) {
+          try {
+            const denoised = await denoise(samples, sampleRate);
+            analysisWav = encodeWav(denoised, sampleRate);
+          } catch (err) {
+            console.warn('Denoising unavailable, scoring original audio:', err);
+          }
         }
 
         const analysis = await analyzeWav(analysisWav);
