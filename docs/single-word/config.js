@@ -51,6 +51,37 @@ export const GROUPS = [
   'Pitch correction'
 ];
 
+/**
+ * One sentence per section, shown under its heading even while it is
+ * collapsed: what the section contributes to the outcome, and where a value is
+ * known to matter, which one. Measured figures are from
+ * scripts/evaluate-native-acceptance.mjs (native two-syllable words).
+ */
+export const GROUP_NOTES = {
+  'Capture':
+    'Decides how much of the take reaches the analyser; a longer post-roll keeps a final syllable that was cut off.',
+  'Denoise':
+    'Cleans the copy that gets analysed, which matters a lot on noisy recordings (+13pp) and not at all on quiet ones.',
+  'Pitch tracking (Praat)':
+    'Turns audio into a pitch track, so its errors (octave jumps, missing creaky T3 frames) reach every later step; the floor and voicing threshold matter most.',
+  'Speech span & segmentation':
+    'Decides where each syllable starts and ends, which sets what pitch every syllable is judged on.',
+  'Vowel core':
+    'Decides how much of each syllable is scored; a larger intensity drop (20–25 dB) keeps more of its edges.',
+  'Features & smoothing':
+    'Decides how smooth the scored line is; a curvature penalty of 10–20 passes about 5pp more native words but also accepts more wrong tones.',
+  'Calibration & normalization':
+    'Decides whether pitch height is judged relative to the learner\'s own voice or ignored in favour of shape alone.',
+  'Matching & scoring':
+    'Sets how strict pass/fail is, and is the biggest lever on it: per-syllable slack up to 1 ST and band width forgive natives most, at the cost of accepting more wrong tones.',
+  'Feedback':
+    'Changes only the wording of tips, not the verdicts.',
+  'Display':
+    'Changes only what is drawn, not what is scored.',
+  'Pitch correction':
+    'Shapes only the corrected-voice playback; seam smoothing and the correction target change how natural it sounds.'
+};
+
 const num = (key, group, label, def, min, max, step, applies, help, extra = {}) =>
   ({ key, group, label, help, type: 'number', default: def, min, max, step, applies, ...extra });
 const bool = (key, group, label, def, applies, help, extra = {}) =>

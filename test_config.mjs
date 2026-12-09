@@ -18,7 +18,7 @@
  */
 
 import {
-  PARAMS, GROUPS, DEFAULTS, CONFIG, setConfig, resetConfig, onConfigChange,
+  PARAMS, GROUPS, GROUP_NOTES, DEFAULTS, CONFIG, setConfig, resetConfig, onConfigChange,
   configDiff, isActive, requiredAction
 } from './docs/single-word/config.js';
 import { SpeakerNormalizer, extractFeatures, setCurvaturePenalty, CURVATURE_PENALTY } from './docs/single-word/features.js';
@@ -206,6 +206,8 @@ section('3. Schema is well-formed');
   const keys = PARAMS.map(p => p.key);
   check(new Set(keys).size === keys.length, 'keys are unique');
   check(PARAMS.every(p => GROUPS.includes(p.group) && p.label && p.help), 'every param has a known group, a label and help');
+  check(GROUPS.every(g => GROUP_NOTES[g]) && Object.keys(GROUP_NOTES).length === GROUPS.length,
+    'every group has exactly one note');
   check(PARAMS.every(p => ['rescore', 'reanalyze', 'record'].includes(p.applies)), 'every param says what a change needs');
   const groupOrder = PARAMS.map(p => GROUPS.indexOf(p.group));
   check(groupOrder.every((g, i) => i === 0 || g >= groupOrder[i - 1]), 'PARAMS are listed in pipeline (group) order');
