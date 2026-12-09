@@ -25,8 +25,8 @@
  */
 
 import {
-  PARAMS, GROUPS, DEFAULTS, CONFIG, setConfig, resetConfig, onConfigChange,
-  configDiff, isActive
+  PARAMS, GROUPS, GROUP_NOTES, DEFAULTS, CONFIG, setConfig, resetConfig,
+  onConfigChange, configDiff, isActive
 } from './config.js';
 
 export const STORAGE_KEY = 'tone-trainer-options';
@@ -107,6 +107,11 @@ const CSS = `
 .opt-group:last-child { border-bottom: 0; }
 .opt-group > summary { cursor: pointer; font-weight: 600; padding: 0.3rem 0; }
 .opt-count { font-weight: 400; color: #64748b; }
+/* A <span> shown as a block: <summary> may only hold phrasing content. */
+.opt-group-note {
+  display: block; margin: 0.15rem 0 0 1.1rem;
+  font-weight: 400; font-size: 0.8rem; color: #64748b;
+}
 .opt-field { padding: 0.45rem 0 0.45rem 0.9rem; border-left: 3px solid transparent; }
 .opt-field.changed { border-left-color: #64748b; }
 .opt-field[hidden] { display: none; }
@@ -210,8 +215,12 @@ export function mountOptions (root, slot) {
   const groups = GROUPS.map(g => {
     const mine = fields.filter(f => f._param.group === g);
     const count = el('span', { className: 'opt-count' });
+    // The note sits inside <summary> so it reads while the section is closed:
+    // it's how a researcher decides which section to open.
     const details = el('details', { className: 'opt-group' },
-      el('summary', {}, g, ' ', count), ...mine);
+      el('summary', {}, g, ' ', count,
+        el('span', { className: 'opt-group-note', textContent: GROUP_NOTES[g] })),
+      ...mine);
     return { details, count, mine };
   });
 
