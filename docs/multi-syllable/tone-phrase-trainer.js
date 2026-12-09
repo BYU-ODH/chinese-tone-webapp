@@ -31,6 +31,13 @@
  *                   training data (a hover tooltip on the chip, plus a faint
  *                   dotted underline when fewer than all native speakers
  *                   recorded it). Shown by default
+ *   reveal-on-hover  review mode: hide the answer — each syllable's target
+ *                   band and the tone marks in the pinyin (nǐ shows as ni) —
+ *                   until the learner hovers, taps or tabs to that word, so
+ *                   they recall the tones rather than read them. Everything
+ *                   reveals once an attempt is scored, since the feedback is
+ *                   drawn against the band; the next phrase or reset() hides
+ *                   it again.
  *   defer           do NOT load the analysis engine on connect; the host
  *                   calls load() when it wants the (~30MB WASM) download
  *   skip-calibration  do not run the calibration pass on load (the host
@@ -138,7 +145,7 @@ import { renderUtterance, DEFAULT_PALETTE } from '../single-word/viz.js';
 import { buildCorrectedPitchPoints, allScoredGood } from '../single-word/pitch-correct.js';
 import { loadTargets, attestation } from '../single-word/targets.js';
 import { buildReferences } from '../single-word/tone-match.js';
-import { PHRASES, spokenPinyin, isSandhi, acceptedFor, isOptional } from './phrases.js';
+import { PHRASES, spokenPinyin, toneless, isSandhi, acceptedFor, isOptional } from './phrases.js';
 import {
   VERDICT_LABEL, labelFor, UNCERTAIN_REASON_TEXT, aggregate, summaryHtml,
   buildAttemptDetail, escapeHtml
@@ -229,7 +236,7 @@ const TEMPLATE = `
 
 export class TonePhraseTrainer extends HTMLElement {
   static get observedAttributes () {
-    return ['phrase-index', 'hide-nav', 'hide-playback', 'hide-attestation'];
+    return ['phrase-index', 'hide-nav', 'hide-playback', 'hide-attestation', 'reveal-on-hover'];
   }
 
   constructor () {
@@ -288,6 +295,10 @@ export class TonePhraseTrainer extends HTMLElement {
       this._applyChrome();
     } else if (name === 'hide-attestation') {
       this._applyAttestation();
+    } else if (name === 'reveal-on-hover') {
+      // Chips already carry both forms (CSS picks via :host); only the
+      // canvases need redrawing.
+      for (let k = 0; k < this._els.words.children.length; k++) this._drawWord(k);
     }
   }
 
@@ -748,8 +759,12 @@ export class TonePhraseTrainer extends HTMLElement {
    * The block structure is rebuilt only when the word layout changes, so
    * re-rendering the same phrase reuses its canvases (renderUtterance keeps
    * a container's canvases when the count matches).
+   *
+   * `maskable` marks an idle phrase prompt, the only view `reveal-on-hover`
+   * may hide: calibration is never a recall test, and a scored attempt's
+   * feedback is meaningless without the band it was scored against.
    */
-  _renderWords (words, entries, chips, labels) {
+  _renderWords (words, entries, chips, labels, maskable = false) {
     const weights = entries.map(e => (e && e.ref) ? 1 : 0.5);
     const key = words.join(',') + '|' + weights.join(',');
     if (this._wordsKey !== key) {
@@ -769,6 +784,7 @@ export class TonePhraseTrainer extends HTMLElement {
         plot.style.gridTemplateColumns = w.map(x => `${x}fr`).join(' ');
         head.style.gridTemplateColumns = plot.style.gridTemplateColumns;
         block.append(head, plot);
+        this._bindReveal(block);
         container.append(block);
         columns.push(`${w.reduce((a, b) => a + b, 0)}fr`);
         start += n;
@@ -776,13 +792,14 @@ export class TonePhraseTrainer extends HTMLElement {
       container.style.gridTemplateColumns = columns.join(' ');
     }
     const blocks = Array.from(this._els.words.children);
-    const palette = this._palette();
+    this._maskable = maskable;
     let start = 0;
     words.forEach((n, k) => {
       const block = blocks[k];
-      block.setAttribute('aria-label', labels[k] || '');
+      block._entries = entries.slice(start, start + n);
+      block._label = labels[k] || '';
       block.firstElementChild.innerHTML = chips.slice(start, start + n).join('');
-      renderUtterance(block.lastElementChild, entries.slice(start, start + n), palette);
+      this._drawWord(k);
       start += n;
     });
     this._applyAttestation();
@@ -801,6 +818,52 @@ export class TonePhraseTrainer extends HTMLElement {
       if (show) el.title = el.dataset.attestation;
       else el.removeAttribute('title');
     }
+  }
+
+  /**
+   * Draw word k's plot, minus its target band while reveal-on-hover is hiding
+   * it. Only the band is withheld: it is drawn on the canvas, so unlike the
+   * chips (see _chipHtml) it cannot be swapped by CSS alone.
+   */
+  _drawWord (k) {
+    const block = this._els.words.children[k];
+    if (!block || !block._entries) return;
+    const masked = this._maskable && this.hasAttribute('reveal-on-hover');
+    const hide = masked && !block.classList.contains('revealed');
+    // Focusable only while there is something to reveal — that is what lets
+    // a keyboard user tab to the answer and a touch user tap for it.
+    if (masked) block.tabIndex = 0; else block.removeAttribute('tabindex');
+    block.setAttribute('aria-label', hide ? toneless(block._label) : block._label);
+    renderUtterance(block.lastElementChild,
+      hide ? block._entries.map(e => ({ ...e, ref: null })) : block._entries,
+      this._palette());
+  }
+
+  /*
+   * A word is revealed while a mouse/pen hovers it OR focus is inside it.
+   * Focus is what serves touch (tapping a tabindex element focuses it, and
+   * tapping elsewhere blurs it — a touch "hover" would end the instant the
+   * finger lifts) and keyboard. Tracked in JS rather than :hover so the class
+   * and the canvas redraw can never disagree.
+   */
+  _bindReveal (block) {
+    let hover = false;
+    let focus = false;
+    const update = () => {
+      const on = hover || focus;
+      if (on === block.classList.contains('revealed')) return;
+      block.classList.toggle('revealed', on);
+      this._drawWord(Array.prototype.indexOf.call(this._els.words.children, block));
+    };
+    block.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'touch') { hover = true; update(); }
+    });
+    block.addEventListener('pointerleave', () => { hover = false; update(); });
+    block.addEventListener('focusin', () => { focus = true; update(); });
+    block.addEventListener('focusout', (e) => {
+      focus = block.contains(e.relatedTarget);
+      update();
+    });
   }
 
   /** Band colours, from the host's --tt-band / --tt-guide (see styles.js). */
@@ -878,7 +941,7 @@ export class TonePhraseTrainer extends HTMLElement {
     }));
     this._renderWords(this._wordsOf(phrase), entries,
       phrase.syllables.map((_s, i) => this._chipHtml(phrase, i, null)),
-      this._wordLabels(phrase));
+      this._wordLabels(phrase), true);
     this._els.playNative.classList.toggle('hidden', !phrase.nativeAudio);
     this._updateStatusRow();
   }
@@ -920,25 +983,34 @@ export class TonePhraseTrainer extends HTMLElement {
       ? labelFor(verdict)
       : (neutral ? VERDICT_LABEL.neutral : '');
 
+    // Idle chips carry the answer twice: everything that gives the tone away
+    // is a `hint` — the marked pinyin, the citation and "or …" lines, and the
+    // "neutral" label — plus a toneless `bare` spelling. styles.js shows one
+    // or the other under reveal-on-hover, so hovering never re-renders a chip
+    // and toggling the attribute is pure CSS. Scored chips get neither class:
+    // after an attempt the answer is always shown.
+    const hint = verdict ? '' : ' hint';
+    const pinyin = spokenPinyin(phrase, i);
     // Attestation of what the learner is asked to SAY (surface tone, so a
     // sandhi ní is looked up as ni2), since that's the shape the band shows.
     const att = attestation(syl.base, surfaceTone);
     let html = att
       ? `<div class="chip ${cls}" data-attestation="${escapeHtml(att.text)}">`
       : `<div class="chip ${cls}">`;
-    html += `<span class="pinyin${neutral ? ' neutral' : ''}${att && att.weak ? ' thin' : ''}">${escapeHtml(spokenPinyin(phrase, i))}</span>`;
+    html += `<span class="pinyin${neutral ? ' neutral' : ''}${att && att.weak ? ' thin' : ''}${hint}">${escapeHtml(pinyin)}</span>`;
+    if (!verdict) html += `<span class="pinyin bare">${escapeHtml(toneless(pinyin))}</span>`;
     // Citation form only when sandhi actually moved it — otherwise it is
     // noise on the screen.
     if (isSandhi(phrase, i)) {
-      html += `<span class="citation">${escapeHtml(syl.pinyin)}</span>`;
+      html += `<span class="citation${hint}">${escapeHtml(syl.pinyin)}</span>`;
     }
     // A genuinely optional position: say so, rather than showing one form
     // and silently accepting another. Without this the learner would see a
     // single prompt and have no idea the alternative was equally right.
     if (isOptional(phrase, i) && syl.altPinyin) {
-      html += `<span class="alt">or ${escapeHtml(syl.altPinyin)}</span>`;
+      html += `<span class="alt${hint}">or ${escapeHtml(syl.altPinyin)}</span>`;
     }
-    if (label) html += `<span class="mark">${escapeHtml(label)}</span>`;
+    if (label) html += `<span class="mark${hint}">${escapeHtml(label)}</span>`;
     html += '</div>';
     return html;
   }

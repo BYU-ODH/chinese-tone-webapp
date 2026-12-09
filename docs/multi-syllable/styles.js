@@ -232,6 +232,16 @@ export const COMPONENT_CSS = `
   font-style: italic;
 }
 
+/* reveal-on-hover: an idle chip holds both a marked (.hint) and a toneless
+   (.bare) spelling; show the bare one until the word is revealed (see
+   _chipHtml / _bindReveal). Without the attribute .bare never shows. */
+.chip .bare { display: none; }
+:host([reveal-on-hover]) .word:not(.revealed) .chip .hint { display: none; }
+:host([reveal-on-hover]) .word:not(.revealed) .chip .bare { display: inline; }
+/* Words are focusable in this mode (tap / Tab to reveal); the ring is
+   neutral, never a verdict colour. */
+.word:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; border-radius: 6px; }
+
 /* ---- controls ---- */
 
 .controls {

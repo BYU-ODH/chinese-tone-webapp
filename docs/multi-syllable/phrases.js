@@ -231,6 +231,16 @@ export function spokenPinyin (phrase, i) {
   return s.surfacePinyin || s.pinyin;
 }
 
+/**
+ * Pinyin with the tone marks removed but ü kept (nǚ -> nü): the spelling is
+ * not a hint, the tone is. Mirrors experiment-wrapper's strip_tone_marks.
+ * In NFD the four tone marks are combining macron/acute/caron/grave, while
+ * ü's diaeresis is U+0308, so removing only those four leaves ü intact.
+ */
+export function toneless (pinyin) {
+  return String(pinyin).normalize('NFD').replace(/[\u0300\u0301\u0304\u030C]/g, '').normalize('NFC');
+}
+
 /** True when sandhi moved this syllable off its dictionary tone. */
 export function isSandhi (phrase, i) {
   return phrase.surfaceTones[i] !== phrase.syllables[i].tone;
