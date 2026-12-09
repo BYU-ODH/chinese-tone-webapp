@@ -40,8 +40,11 @@
  *   words          optional: syllable count per word ([2, 2] for 中国老师),
  *                  so each word is drawn as one block. Omitted = one word
  *                  per syllable.
- *   nativeAudio    optional: URL of a native recording; adds a
- *                  "Play native voice" button
+ *   nativeAudio    optional: URL of a native recording, or an array of
+ *                  them (one per voice, played in turn); adds a "Play
+ *                  native voice" button. Hosts normally leave it out and
+ *                  fill it from the generated clips with withNativeAudio()
+ *                  (single-word/native-audio.js)
  *   acceptedTones  present ONLY when some position is optional: every
  *                  acceptable tone per position, displayed one first.
  *                  Scorers must read this when present (see sandhi.js).

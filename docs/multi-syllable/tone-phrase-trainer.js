@@ -67,7 +67,9 @@
  *   reset()            clear the current attempt's feedback
  *   playRecording()    play the last recording back, untouched
  *   playNative()       play the phrase's native recording (phrase.nativeAudio);
- *                      its button only shows for phrases that have one
+ *                      its button only shows for phrases that have one. With
+ *                      several voices, successive presses take turns, first
+ *                      voice first on each phrase
  *   playCorrected()    play the last recording with the tones corrected;
  *                      resolves once playback has been started. No-op when
  *                      there is nothing correctable (see below)
@@ -155,6 +157,7 @@ import { renderUtterance, DEFAULT_PALETTE } from '../single-word/viz.js';
 import { buildCorrectedPitchPoints, allScoredGood } from '../single-word/pitch-correct.js';
 import { loadTargets, attestation } from '../single-word/targets.js';
 import { buildReferences } from '../single-word/tone-match.js';
+import { nativeClip } from '../single-word/native-audio.js';
 import { PHRASES, spokenPinyin, toneless, isSandhi, acceptedFor, isOptional } from './phrases.js';
 import {
   VERDICT_LABEL, labelFor, UNCERTAIN_REASON_TEXT, aggregate, summaryHtml,
@@ -1033,7 +1036,7 @@ export class TonePhraseTrainer extends HTMLElement {
     this._renderWords(this._wordsOf(phrase), entries,
       phrase.syllables.map((_s, i) => this._chipHtml(phrase, i, null)),
       this._wordLabels(phrase), true);
-    this._els.playNative.classList.toggle('hidden', !phrase.nativeAudio);
+    this._els.playNative.classList.toggle('hidden', !nativeClip(phrase.nativeAudio));
     this._updateStatusRow();
   }
 
@@ -1119,9 +1122,18 @@ export class TonePhraseTrainer extends HTMLElement {
     this._play(this._lastWavBlob);
   }
 
-  /** Play the current phrase's native recording (`phrase.nativeAudio`, a URL), if it has one. */
+  /**
+   * Play the current phrase's native recording (`phrase.nativeAudio`: a URL,
+   * or one per voice), if it has one. The turn counter is tied to the phrase
+   * object rather than reset on render, because re-renders (an option
+   * change, review-mode toggle) must not restart the voice rotation.
+   */
   playNative () {
-    const url = this.phrase && this.phrase.nativeAudio;
+    if (this._nativeFor !== this.phrase) {
+      this._nativeFor = this.phrase;
+      this._nativeTurn = 0;
+    }
+    const url = this.phrase && nativeClip(this.phrase.nativeAudio, this._nativeTurn++);
     if (!url) return;
     new Audio(url).play().catch(err => console.error('Playback failed:', err));
   }

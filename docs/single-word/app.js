@@ -33,6 +33,7 @@ import { buildReferences, matchSyllable } from './tone-match.js';
 import { explainMatch } from './feedback.js';
 import { loadTargets, attestation } from './targets.js';
 import { WORDS } from './words.js';
+import { loadNativeAudio, nativeClip } from './native-audio.js';
 import { CalibrationSession, shouldCalibrate } from './calibration.js';
 import { CONFIG, onConfigChange, requiredAction } from './config.js';
 import { mountOptions } from './options-panel.js';
@@ -83,7 +84,12 @@ const state = {
   last: null,
   // CalibrationSession while a pass is running, else null. The sequencing
   // rules live in calibration.js, shared with the phrase app.
-  calibration: null
+  calibration: null,
+  // hanzi → native-voice clip URLs (native-audio.js). Answers null until
+  // clips.json arrives, so a slow fetch hides the button instead of
+  // delaying the app.
+  nativeAudioFor: () => null,
+  nativeTurn: 0              // presses on this word, so the voices take turns
 };
 
 /* ------------------------------------------------------------------ */
@@ -107,6 +113,7 @@ const els = {
   recordBtn: $('record-btn'),
   playBtn: $('play-btn'),
   playFixedBtn: $('play-fixed-btn'),
+  nativeBtn: $('native-btn'),
   saveBtn: $('save-btn'),
   saveFixedBtn: $('save-fixed-btn'),
   micMeter: $('mic-meter').firstElementChild,
@@ -128,6 +135,7 @@ async function boot () {
     // ensureDenoiseReady() never throws (denoising is an optional
     // enhancement — see denoise.js); a slow/failed CDN load for it must
     // never block the core app from becoming usable.
+    loadNativeAudio().then(lookup => { state.nativeAudioFor = lookup; refreshNativeButton(); });
     await Promise.all([ensureReady(), loadTargets(), ensureDenoiseReady()]);
     setEngineStatus('ready', 'Ready');
 
@@ -343,6 +351,7 @@ function bindPracticeHandlers () {
 
   els.playBtn.addEventListener('click', () => play(state.lastWavBlob));
   els.playFixedBtn.addEventListener('click', playCorrected);
+  els.nativeBtn.addEventListener('click', playNative);
   els.saveBtn.addEventListener('click', downloadRecording);
   els.saveFixedBtn.addEventListener('click', downloadCorrected);
 }
@@ -644,7 +653,24 @@ function refreshWord () {
   state.lastWavBlob = null;
   state.last = null;
   clearCorrection();
+  state.nativeTurn = 0;
+  refreshNativeButton();
   renderTargetOnly(els.canvas, currentTarget(w));
+}
+
+/**
+ * Show "Play native voice" only for a word with clips, and never during
+ * calibration: that pass measures the learner's own natural pitch range,
+ * and a model voice to imitate would skew it.
+ */
+function refreshNativeButton () {
+  const urls = !isCalibrating() && state.nativeAudioFor(currentWord().hanzi);
+  els.nativeBtn.classList.toggle('hidden', !urls);
+}
+
+function playNative () {
+  const url = !isCalibrating() && nativeClip(state.nativeAudioFor(currentWord().hanzi), state.nativeTurn++);
+  if (url) new Audio(url).play().catch(err => console.error('Playback failed:', err));
 }
 
 /**

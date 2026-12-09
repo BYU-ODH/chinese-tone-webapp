@@ -10,6 +10,9 @@
  * The output is COMMITTED, because GitHub Pages serves docs/ with no build
  * step. Re-running on unchanged CSVs must produce no diff.
  *
+ * Then run scripts/tts/build_native_audio.py to voice any new texts for the
+ * "Play native voice" button. curricula/README.md walks through adding a list.
+ *
  * This is the same authoring-time step phrases.js documents: resolveSandhi()
  * runs here, once, and its output is stored; test_phrases.mjs re-runs it over
  * the stored modules and fails on drift. Nothing here is guessed — a row that

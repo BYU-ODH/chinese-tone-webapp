@@ -324,6 +324,31 @@ class ReadyForDevTests(FlowFixture):
         finally:
             self.item.reference_audio.delete(save=False)
 
+    def test_generated_native_audio_reaches_the_phrase(self):
+        from unittest import mock
+
+        manifest = {"voices": ["F", "M"], "clips": {"你": "ni3-abc123"}}
+        with mock.patch("practice.views._native_clips", return_value=manifest):
+            phrase = self.extra()["phrase"]
+            self.assertEqual(len(phrase["nativeAudio"]), 2)
+            self.assertTrue(phrase["nativeAudio"][0].endswith("native-audio/F/ni3-abc123.mp3"))
+            self.item.hanzi = "我"
+            self.item.save()
+            self.assertNotIn("nativeAudio", self.extra()["phrase"])
+
+    def test_uploaded_native_audio_beats_generated(self):
+        from unittest import mock
+
+        from django.core.files.base import ContentFile
+
+        manifest = {"voices": ["F"], "clips": {"你": "ni3-abc123"}}
+        self.item.reference_audio.save("ni.mp3", ContentFile(b"ID3"), save=True)
+        try:
+            with mock.patch("practice.views._native_clips", return_value=manifest):
+                self.assertIn("/reference/", self.extra()["phrase"]["nativeAudio"])
+        finally:
+            self.item.reference_audio.delete(save=False)
+
     # -- extra practice -----------------------------------------------------
 
     def test_extra_practice_has_no_attempt_limit(self):
