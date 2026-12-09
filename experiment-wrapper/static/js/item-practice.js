@@ -37,6 +37,7 @@ if (dialog) {
     await import(document.querySelector('meta[name="tone-trainer-src"]').content);
     trainer = document.createElement('tone-phrase-trainer');
     trainer.setAttribute('hide-nav', '');
+    trainer.setAttribute('hide-attestation', '');
     trainer.addEventListener('attempt', onAttempt);
     return trainer;
   }

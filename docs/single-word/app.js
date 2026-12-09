@@ -31,9 +31,15 @@ import { classify } from './classifier.js';
 import { renderSyllable, renderTargetOnly } from './viz.js';
 import { buildReferences, matchSyllable } from './tone-match.js';
 import { explainMatch } from './feedback.js';
-import { loadTargets } from './targets.js';
+import { loadTargets, attestation } from './targets.js';
 import { WORDS } from './words.js';
 import { CalibrationSession, shouldCalibrate } from './calibration.js';
+
+// Show how well the word's syllable is attested in the training data (issue
+// #4): a tooltip on the pinyin, plus a faint dotted underline when fewer than
+// all native speakers recorded it. The phrase component's equivalent is its
+// hide-attestation attribute; set this false to turn it off completely.
+const SHOW_ATTESTATION = true;
 
 const VERDICT_TEXT = {
   good: { label: '✓ Nice!', cls: 'good' },
@@ -559,6 +565,9 @@ function refreshWord () {
   const w = currentWord();
   els.hanzi.textContent = w.hanzi;
   els.pinyin.textContent = w.pinyin;
+  const att = SHOW_ATTESTATION ? attestation(w.syllable, w.tone) : null;
+  els.pinyin.title = att ? att.text : '';
+  els.pinyin.classList.toggle('thin', !!(att && att.weak));
   els.gloss.textContent = w.gloss;
   els.feedback.innerHTML = '';
   enableRawPlayback(false);

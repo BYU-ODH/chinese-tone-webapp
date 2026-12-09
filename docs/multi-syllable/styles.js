@@ -207,6 +207,14 @@ export const COMPONENT_CSS = `
 /* Neutral: shown, never scored. */
 .chip .pinyin.neutral { color: var(--muted); }
 
+/* Thinly attested in the training data (see targets.js attestation()): a
+   faint dotted underline, muted rather than coloured — only verdicts get
+   colour — and gone entirely under hide-attestation. */
+:host(:not([hide-attestation])) .chip .pinyin.thin {
+  text-decoration: underline dotted var(--muted);
+  text-underline-offset: 0.2em;
+}
+
 /* Citation form, shown struck through only when sandhi moved the tone. */
 .chip .citation {
   font-size: 0.72rem;

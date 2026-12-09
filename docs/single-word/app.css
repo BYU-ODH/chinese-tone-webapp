@@ -98,6 +98,13 @@ main {
   font-feature-settings: "liga" off;
 }
 
+/* Thinly attested in the training data (targets.js attestation()): faint and
+   uncoloured, since colour is reserved for verdicts. */
+.pinyin.thin {
+  text-decoration: underline dotted var(--muted);
+  text-underline-offset: 0.2em;
+}
+
 .gloss {
   color: var(--muted);
   font-size: 0.95rem;
