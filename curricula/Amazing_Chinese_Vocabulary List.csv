@@ -1,0 +1,193 @@
+﻿Session,Index,Simplified,Pinyin,English,Hint
+1,1,东,dōng,east,First tone
+1,2,朋,péng,friend,Second tone
+1,3,我,wǒ,"I, me",Third tone
+1,4,姓,xìng,surname,Fourth tone
+1,5,他们,tā men,they,First tone Neutral tone
+1,6,什么,shén me,what,Second tone Neutral tone
+1,7,我的,wǒ de,"my, mine",Third tone Neutral tone
+1,8,谢谢,xiè xie,thank you,Fourth tone Neutral tone
+1,9,出生,chū shēng,to be born,First tone First tone
+1,10,中文,zhōng wén,Chinese (language),First tone Second tone
+1,11,铅笔,qiān bǐ,pencil,First tone Third tone
+1,12,生日,shēng rì,birthday,First tone Fourth tone
+1,13,你好，我姓林，我叫林月。,"Nǐ hǎo, wǒ xìng Lín, wǒ jiào Lín Yuè.","Hello, my surname is Lin, my name is Lin Yue.",Sentence
+1,14,我的朋友叫我小月。,Wǒ de péng you jiào wǒ Xiǎo Yuè.,My friend calls me Xiao Yue.,Sentence
+1,15,他是我的朋友，他叫李文新。,"Tā shì wǒ de péng you, tā jiào Lǐ Wén xīn.","He is my friend, his name is Li Wenxin.",Sentence
+1,16,你叫什么名字？,Nǐ jiào shén me míng zi?,What is your name?,Sentence
+2,1,房间,fáng jiān,room,Second tone First tone
+2,2,学习,xué xí,to study,Second tone Second tone
+2,3,毛笔,máo bǐ,writing brush,Second tone Third tone
+2,4,学会,xué huì,"to master, to learn",Second tone Fourth tone
+2,5,打开,dǎ kāi,to open,Third tone First tone
+2,6,美国,Měi guó,United States,Third tone Second tone
+2,7,你好,nǐ hǎo,hello,Third tone Third tone
+2,8,九日,jiǔ rì,ninth day,Third tone Fourth tone
+2,9,看书,kàn shū,to read a book,Fourth tone First tone
+2,10,橡皮,xiàng pí,eraser,Fourth tone Second tone
+2,11,课本,kè běn,textbook,Fourth tone Third tone
+2,12,四月,sì yuè,April,Fourth tone Fourth tone
+2,13,我二零零九年出生。,Wǒ èr líng líng jiǔ nián chū shēng.,I was born in 2009.,Sentence
+2,14,我二零一零年出生。,Wǒ èr líng yī líng nián chū shēng.,I was born in 2010.,Sentence
+2,15,我的生日是八月二十七日。,Wǒ de shēng rì shì bā yuè èr shí qī rì.,My birthday is August 27th.,Sentence
+2,16,今天是你的生日。生日快乐。,Jīn tiān shì nǐ de shēng rì. Shēng rì kuài lè.,Today is your birthday. Happy birthday.,Sentence
+3,1,妈妈,mā ma,mom,First tone Neutral tone
+3,2,哥哥,gē ge,older brother,First tone Neutral tone
+3,3,姐姐,jiě jie,older sister,Third tone Neutral tone
+3,4,弟弟,dì di,younger brother,Fourth tone Neutral tone
+3,5,妹妹,mèi mei,younger sister,Fourth tone Neutral tone
+3,6,家人,jiā rén,family members,First tone Second tone
+3,7,大家,dà jiā,everyone,Fourth tone First tone
+3,8,没有,méi yǒu,to not have,Second tone Third tone
+3,9,老大,lǎo dà,eldest child,Third tone Fourth tone
+3,10,这是,zhè shì,this is,Fourth tone Fourth tone
+3,11,是谁,shì shéi,who is it,Fourth tone Second tone
+3,12,兄弟姐妹,xiōng dì jiě mèi,siblings,First tone Fourth tone Third tone Fourth tone
+3,13,我家有五口人：爸爸、妈妈、哥哥、姐姐。,"Wǒ jiā yǒu wǔ kǒu rén: bà ba, mā ma, gē ge, jiě jie.","My family has five people: dad, mom, older brother, older sister.",Sentence
+3,14,我没有弟弟和妹妹。,Wǒ méi yǒu dì di hé mèi mei.,I don't have a younger brother and younger sister.,Sentence
+3,15,我今年十三岁。,Wǒ jīn nián shí sān suì.,I am 13 years old this year.,Sentence
+3,16,爸爸四十五岁，妈妈四十岁。,"Bà ba sì shí wǔ suì, mā ma sì shí suì.","Dad is 45 years old, mom is 40 years old.",Sentence
+4,1,国家,guó jiā,country,Second tone First tone
+4,2,美国,Měi guó,United States,Third tone Second tone
+4,3,中国,Zhōng guó,China,First tone Second tone
+4,4,法国,Fǎ guó,France,Third tone Second tone
+4,5,德国,Dé guó,Germany,Second tone Second tone
+4,6,英国,Yīng guó,United Kingdom,First tone Second tone
+4,7,日本,Rì běn,Japan,Fourth tone Third tone
+4,8,泰国,Tài guó,Thailand,Fourth tone Second tone
+4,9,印尼,Yìn ní,Indonesia,Fourth tone Second tone
+4,10,印度,Yìn dù,India,Fourth tone Fourth tone
+4,11,新加坡,Xīn jiā pō,Singapore,First tone First tone First tone
+4,12,西班牙,Xī bān yá,Spain,First tone First tone Second tone
+4,13,小李，你是美国人吗？,"Xiǎo Lǐ, nǐ shì Měi guó rén ma?","Xiao Li, are you American?",Sentence
+4,14,不是，我爸爸是英国人，妈妈是中国人。,"Bú shì, wǒ bà ba shì Yīng guó rén, mā ma shì Zhōng guó rén.","No, my dad is British, mom is Chinese.",Sentence
+4,15,你呢？你是哪国人？,Nǐ ne? Nǐ shì nǎ guó rén?,And you? Which country are you from?,Sentence
+4,16,我是美国人，但我爸爸是德国人。,"Wǒ shì Měi guó rén, dàn wǒ bà ba shì Dé guó rén.","I am American, but my dad is German.",Sentence
+5,1,柏林,Bó lín,Berlin,Second tone Second tone
+5,2,北京,Běi jīng,Beijing,Third tone First tone
+5,3,长大,zhǎng dà,to grow up,Third tone Fourth tone
+5,4,喜欢,xǐ huan,to like,Third tone Neutral tone
+5,5,纽约,Niǔ yuē,New York,Third tone First tone
+5,6,东京,Dōng jīng,Tokyo,First tone First tone
+5,7,巴黎,Bā lí,Paris,First tone Second tone
+5,8,台北,Tái běi,Taipei,Second tone Third tone
+5,9,香港,Xiāng gǎng,Hong Kong,First tone Third tone
+5,10,上海,Shàng hǎi,Shanghai,Fourth tone Third tone
+5,11,伦敦,Lún dūn,London,Second tone First tone
+5,12,住在,zhù zài,to live in,Fourth tone Fourth tone
+5,13,妈妈，我有一个新朋友，他叫李文新。,"Mā ma, wǒ yǒu yí ge xīn péng you, tā jiào Lǐ Wén xīn.","Mom, I have a new friend, his name is Li Wenxin.",Sentence
+5,14,他是一半中国人，一半英国人。,"Tā shì yí bàn Zhōng guó rén, yí bàn Yīng guó rén.","He is half Chinese, half British.",Sentence
+5,15,他在哪儿出生？喜欢北京还是伦敦？,Tā zài nǎr chū shēng? Xǐ huan Běi jīng hái shì Lún dūn?,Where was he born? Does he like Beijing or London?,Sentence
+5,16,他在英国伦敦出生，但是喜欢中国。,"Tā zài Yīng guó Lún dūn chū shēng, dàn shì xǐ huan Zhōng guó.","He was born in London, UK, but likes China.",Sentence
+6,1,老师,lǎo shī,teacher,Third tone First tone
+6,2,外国,wài guó,foreign country,Fourth tone Second tone
+6,3,会说,huì shuō,can speak,Fourth tone First tone
+6,4,英语,yīng yǔ,English (language),First tone Third tone
+6,5,法语,fǎ yǔ,French (language),Third tone Third tone
+6,6,汉语,hàn yǔ,Chinese (language),Fourth tone Third tone
+6,7,外语,wài yǔ,foreign language,Fourth tone Third tone
+6,8,看书,kàn shū,to read a book,Fourth tone First tone
+6,9,汉字,hàn zì,Chinese characters,Fourth tone Fourth tone
+6,10,一点儿,yì diǎnr,a little bit,Fourth tone Third tone
+6,11,你喜欢说汉语吗？,Nǐ xǐ huan shuō hàn yǔ ma?,Do you like speaking Chinese?,Sentence
+6,12,我喜欢说汉语。你呢？,Wǒ xǐ huan shuō hàn yǔ. Nǐ ne?,I like speaking Chinese. And you?,Sentence
+6,13,汉语和德语，我都喜欢说。你会说德语吗？,"Hàn yǔ hé dé yǔ, wǒ dōu xǐ huan shuō. Nǐ huì shuō dé yǔ ma?",I like speaking both Chinese and German. Can you speak German?,Sentence
+6,14,我也会说一点儿德语。,Wǒ yě huì shuō yì diǎnr dé yǔ.,I can also speak a little German.,Sentence
+6,15,你会写汉字吗？,Nǐ huì xiě hàn zì ma?,Can you write Chinese characters?,Sentence
+6,16,我会写一点汉字。,Wǒ huì xiě yì diǎn hàn zì.,I can write a few Chinese characters.,Sentence
+7,1,年级,nián jí,grade,Second tone Second tone
+7,2,学生,xué sheng,student,Second tone Neutral tone
+7,3,每天,měi tiān,every day,Third tone First tone
+7,4,上午,shàng wǔ,morning,Fourth tone Third tone
+7,5,下午,xià wǔ,afternoon,Fourth tone Third tone
+7,6,科学,kē xué,science,First tone Second tone
+7,7,地理,dì lǐ,geography,Fourth tone Third tone
+7,8,美术,měi shù,art,Third tone Fourth tone
+7,9,数学,shù xué,math,Fourth tone Second tone
+7,10,体育,tǐ yù,PE,Third tone Fourth tone
+7,11,星期,xīng qī,week,First tone First tone
+7,12,明天,míng tiān,tomorrow,Second tone First tone
+7,13,今天星期二，你有什么课？,"Jīn tiān xīng qī èr, nǐ yǒu shén me kè?","Today is Tuesday, what classes do you have?",Sentence
+7,14,我有历史、音乐、英语和体育课。,"Wǒ yǒu lì shǐ, yīn yuè, yīng yǔ hé tǐ yù kè.","I have history, music, English, and PE classes.",Sentence
+7,15,你一个星期有几节历史课？,Nǐ yí ge xīng qī yǒu jǐ jié lì shǐ kè?,How many history classes do you have a week?,Sentence
+7,16,我一个星期有三节历史课。,Wǒ yí ge xīng qī yǒu sān jié lì shǐ kè.,I have three history classes a week.,Sentence
+8,1,早上,zǎo shang,early morning,Third tone Neutral tone
+8,2,起床,qǐ chuáng,to get up,Third tone Second tone
+8,3,早饭,zǎo fàn,breakfast,Third tone Fourth tone
+8,4,然后,rán hòu,"then, afterwards",Second tone Fourth tone
+8,5,上学,shàng xué,to go to school,Fourth tone Second tone
+8,6,午饭,wǔ fàn,lunch,Third tone Fourth tone
+8,7,放学,fàng xué,to finish school,Fourth tone Second tone
+8,8,作业,zuò yè,homework,Fourth tone Fourth tone
+8,9,晚饭,wǎn fàn,dinner,Third tone Fourth tone
+8,10,晚上,wǎn shang,evening,Third tone Neutral tone
+8,11,睡觉,shuì jiào,to sleep,Fourth tone Fourth tone
+8,12,六点,liù diǎn,six o'clock,Fourth tone Third tone
+8,13,现在早上九点半，你今天做什么？,"Xiàn zài zǎo shang jiǔ diǎn bàn, nǐ jīn tiān zuò shén me?","It is 9:30 AM now, what are you doing today?",Sentence
+8,14,我先做作业，然后去上法语课。,"Wǒ xiān zuò zuò yè, rán hòu qù shàng fǎ yǔ kè.","I'll do homework first, then go to French class.",Sentence
+8,15,你下午几点回家？,Nǐ xià wǔ jǐ diǎn huí jiā?,What time do you go home in the afternoon?,Sentence
+8,16,我下午三点半回家，然后看书。,"Wǒ xià wǔ sān diǎn bàn huí jiā, rán hòu kàn shū.","I go home at 3:30 PM, then read a book.",Sentence
+9,1,爱好,ài hào,hobby,Fourth tone Fourth tone
+9,2,游泳,yóu yǒng,swimming,Second tone Third tone
+9,3,学校,xué xiào,school,Second tone Fourth tone
+9,4,公园,gōng yuán,park,First tone Second tone
+9,5,跑步,pǎo bù,running,Third tone Fourth tone
+9,6,游戏,yóu xì,game,Second tone Fourth tone
+9,7,做运动,zuò yùn dòng,to do sports,Fourth tone Fourth tone Fourth tone
+9,8,玩滑板,wán huá bǎn,skateboarding,Second tone Second tone Third tone
+9,9,打篮球,dǎ lán qiú,play basketball,Third tone Second tone Second tone
+9,10,踢足球,tī zú qiú,play soccer,First tone Second tone Second tone
+9,11,打网球,dǎ wǎng qiú,play tennis,Third tone Third tone Second tone
+9,12,体育中心,tǐ yù zhōng xīn,sports center,Third tone Fourth tone First tone First tone
+9,13,文新，你的爱好是什么？,"Wén xīn, nǐ de ài hào shì shén me?","Wenxin, what is your hobby?",Sentence
+9,14,我的爱好是跳舞、打球和游泳。你呢？,"Wǒ de ài hào shì tiào wǔ, dǎ qiú hé yóu yǒng. Nǐ ne?","My hobbies are dancing, playing ball, and swimming. How about you?",Sentence
+9,15,我最喜欢上网玩儿游戏和听音乐。,Wǒ zuì xǐ huan shàng wǎng wánr yóu xì hé tīng yīn yuè.,I like playing online games and listening to music the most.,Sentence
+9,16,我和朋友一起上网玩儿游戏。,Wǒ hé péng you yì qǐ shàng wǎng wánr yóu xì.,I play online games together with friends.,Sentence
+10,1,中餐,zhōng cān,Chinese food,First tone First tone
+10,2,西餐,xī cān,Western food,First tone First tone
+10,3,快餐,kuài cān,fast food,Fourth tone First tone
+10,4,沙拉,shā lā,salad,First tone First tone
+10,5,牛排,niú pái,steak,Second tone Second tone
+10,6,包子,bāo zi,steamed bun,First tone Neutral tone
+10,7,饺子,jiǎo zi,dumpling,Third tone Neutral tone
+10,8,面条,miàn tiáo,noodles,Fourth tone Second tone
+10,9,薯条,shǔ tiáo,french fries,Third tone Second tone
+10,10,炸鸡,zhá jī,fried chicken,Second tone First tone
+10,11,比萨饼,bǐ sà bǐng,pizza,Third tone Fourth tone Third tone
+10,12,你每天午饭吃什么？,Nǐ měi tiān wǔ fàn chī shén me?,What do you eat for lunch every day?,Sentence
+10,13,我早饭吃粥和油条，有时候也吃面包和鸡蛋。,"Wǒ zǎo fàn chī zhōu hé yóu tiáo, yǒu shí hou yě chī miàn bāo hé jī dàn.","I eat porridge and fried dough sticks for breakfast, and sometimes bread and eggs.",Sentence
+10,14,你午饭常常吃中餐吗？,Nǐ wǔ fàn cháng cháng chī zhōng cān ma?,Do you often eat Chinese food for lunch?,Sentence
+10,15,我有时候吃中餐，有时候吃西餐。,"Wǒ yǒu shí hou chī zhōng cān, yǒu shí hou chī xī cān.","Sometimes I eat Chinese food, sometimes Western food.",Sentence
+10,16,我非常喜欢吃中餐的饺子，很好吃。,"Wǒ fēi cháng xǐ huan chī zhōng cān de jiǎo zi, hěn hǎo chī.","I really like eating Chinese dumplings, they are very delicious.",Sentence
+11,1,汤,tāng,soup,First tone
+11,2,茶,chá,tea,Second tone
+11,3,炒,chǎo,stir-fry,Third tone
+11,4,热,rè,hot,Fourth tone
+11,5,餐厅,cān tīng,restaurant,First tone First tone
+11,6,牛奶,niú nǎi,milk,Second tone Third tone
+11,7,咖啡,kā fēi,coffee,First tone First tone
+11,8,可乐,kě lè,cola,Third tone Fourth tone
+11,9,觉得,jué de,to feel / think,Second tone Neutral tone
+11,10,好喝,hǎo hē,tasty to drink,Third tone First tone
+11,11,果汁,guǒ zhī,fruit juice,Third tone First tone
+11,12,米饭,mǐ fàn,rice,Third tone Fourth tone
+11,13,你昨天晚饭吃了什么？,Nǐ zuó tiān wǎn fàn chī le shén me?,What did you eat for dinner yesterday?,Sentence
+11,14,我吃了一份炒饭，喝了一碗热汤。你呢？,"Wǒ chī le yí fèn chǎo fàn, hē le yì wǎn rè tāng. Nǐ ne?",I ate a portion of fried rice and drank a bowl of hot soup. You?,Sentence
+11,15,我吃了一份饺子，喝了一杯冰奶茶和一杯果汁。,"Wǒ chī le yí fèn jiǎo zi, hē le yì bēi bīng nǎi chá hé yì bēi guǒ zhī.","I ate a portion of dumplings, drank a glass of iced milk tea and a glass of juice.",Sentence
+11,16,奶茶和果汁都很好喝。,Nǎi chá hé guǒ zhī dōu hěn hǎo hē.,Both milk tea and juice are very tasty.,Sentence
+12,1,酸,suān,sour,First tone
+12,2,甜,tián,sweet,Second tone
+12,3,苦,kǔ,bitter,Third tone
+12,4,辣,là,spicy,Fourth tone
+12,5,水果,shuǐ guǒ,fruit,Third tone Third tone
+12,6,梨子,lí zi,pear,Second tone Neutral tone
+12,7,苹果,píng guǒ,apple,Second tone Third tone
+12,8,橙子,chéng zi,orange,Second tone Neutral tone
+12,9,蔬菜,shū cài,vegetable,First tone Fourth tone
+12,10,西瓜,xī guā,watermelon,First tone First tone
+12,11,海鲜,hǎi xiān,seafood,Third tone First tone
+12,12,因为,yīn wèi,because,First tone Fourth tone
+12,13,你今天买了什么午饭？,Nǐ jīn tiān mǎi le shén me wǔ fàn?,What lunch did you buy today?,Sentence
+12,14,我买了一份羊肉饺子，饺子有点儿咸。,"Wǒ mǎi le yí fèn yáng ròu jiǎo zi, jiǎo zi yǒu diǎnr xián.","I bought a portion of lamb dumplings, the dumplings are a bit salty.",Sentence
+12,15,这是咖啡还是中国茶呢？,Zhè shì kā fēi hái shì Zhōng guó chá ne?,Is this coffee or Chinese tea?,Sentence
+12,16,我不喝咖啡，这是中国茶。,"Wǒ bù hē kā fēi, zhè shì Zhōng guó chá.","I don't drink coffee, this is Chinese tea.",Sentence
