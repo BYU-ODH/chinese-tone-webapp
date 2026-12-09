@@ -43,6 +43,12 @@
  *   skip-calibration  do not run the calibration pass on load (the host
  *                   either calibrated elsewhere and injected a normalizer,
  *                   or accepts shape-only scoring)
+ *   options         show the Options button and dialog (config.js's research
+ *                   settings, see options-panel.js) in the status row. Off by
+ *                   default so an embedding such as the experiment always
+ *                   runs the shipped defaults: saved settings are only loaded
+ *                   once an Options panel is mounted. A change re-scores the
+ *                   last attempt on screen and re-emits `attempt`.
  *
  * PROPERTIES
  *   phrases       get/set the curriculum array (defaults to PHRASES)
@@ -83,6 +89,10 @@
  *   phrasechange   {index, phrase}
  *   attempt        the full scored result — see buildAttemptDetail() for the
  *                  payload. This is the hook an experiment app records.
+ *                  Also carries `config` (the non-default settings it was
+ *                  scored with, {} normally) and `rescored` (true when an
+ *                  Options change re-scored the same recording, so a logger
+ *                  doesn't count it as a new attempt).
  *   calibrationstart {total}
  *   calibrationend   {completed, skipped, registerTrusted} — an experiment
  *                  app should treat this as the start of its trial phase,
@@ -132,10 +142,10 @@
  */
 
 import {
-  createRecorder, encodeWav, recordingFilename, downloadBlob
+  createRecorder, recordingFilename, downloadBlob
 } from '../single-word/audio.js';
 import { ensureReady, analyzeWav, resynthesizeWithPitch } from '../single-word/praat-engine.js';
-import { ensureDenoiseReady, denoise } from '../single-word/denoise.js';
+import { ensureDenoiseReady, analysisWav } from '../single-word/denoise.js';
 import { SpeakerNormalizer, extractFeatures } from '../single-word/features.js';
 import { CalibrationSession, shouldCalibrate } from '../single-word/calibration.js';
 import {
@@ -151,7 +161,8 @@ import {
   buildAttemptDetail, escapeHtml
 } from './result.js';
 import { COMPONENT_CSS } from './styles.js';
-import { CONFIG } from '../single-word/config.js';
+import { CONFIG, onConfigChange, requiredAction, configDiff } from '../single-word/config.js';
+import { mountOptions } from '../single-word/options-panel.js';
 
 /*
  * Download glyph — arrow into a tray. Inline rather than a font or an <img>
@@ -229,6 +240,7 @@ const TEMPLATE = `
   <div class="status-row">
     <span data-el="engine">Loading analyzer…</span>
     <span data-el="register"></span>
+    <span data-el="options" class="hidden"></span>
   </div>
 
   <div class="error hidden" data-el="error" aria-live="polite"></div>
@@ -237,7 +249,7 @@ const TEMPLATE = `
 
 export class TonePhraseTrainer extends HTMLElement {
   static get observedAttributes () {
-    return ['phrase-index', 'hide-nav', 'hide-playback', 'hide-attestation', 'reveal-on-hover'];
+    return ['phrase-index', 'hide-nav', 'hide-playback', 'hide-attestation', 'reveal-on-hover', 'options'];
   }
 
   constructor () {
@@ -256,6 +268,19 @@ export class TonePhraseTrainer extends HTMLElement {
     this._built = false;
     this._lastAttempt = null;
     this._calibration = null;
+    this._recorderDsp = null;       // CONFIG.micDsp the open recorder was created with
+    // The last scored take, kept so an Options change can re-score it in
+    // place: { samples, sampleRate, analysis, durationSec, normalizer }.
+    // `normalizer` is a snapshot from BEFORE the take was committed to the
+    // running reference; re-scoring against the live one would count it twice.
+    this._last = null;
+    this._options = null;           // mounted Options panel, while `options` is set
+    this._offConfig = null;
+    this._onConfigChange = (keys) => {
+      const action = requiredAction(keys);
+      if (action === 'reanalyze') this._reanalyzeLast();
+      else if (action === 'rescore') this._rescoreLast();
+    };
   }
 
   /* ---------------- lifecycle ---------------- */
@@ -264,6 +289,9 @@ export class TonePhraseTrainer extends HTMLElement {
     if (!this._built) this._build();
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
+    // Every instance follows CONFIG, whether or not it shows the dialog:
+    // another panel on the page may be the one that changed it.
+    this._offConfig = onConfigChange(this._onConfigChange);
     this._render();
     if (!this.hasAttribute('defer')) this.load();
   }
@@ -277,6 +305,8 @@ export class TonePhraseTrainer extends HTMLElement {
   disconnectedCallback () {
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
+    this._offConfig?.();
+    this._offConfig = null;
     cancelAnimationFrame(this._meterRaf);
     this._meterRaf = 0;
     if (this._recorder) {
@@ -300,6 +330,8 @@ export class TonePhraseTrainer extends HTMLElement {
       // Chips already carry both forms (CSS picks via :host); only the
       // canvases need redrawing.
       for (let k = 0; k < this._els.words.children.length; k++) this._drawWord(k);
+    } else if (name === 'options') {
+      this._applyOptions();
     }
   }
 
@@ -310,6 +342,7 @@ export class TonePhraseTrainer extends HTMLElement {
     if (!Array.isArray(list) || list.length === 0) return;
     this._phrases = list;
     this._index = 0;
+    this._last = null;
     if (this._built) { this._render(); this._emitPhraseChange(); }
   }
 
@@ -325,6 +358,7 @@ export class TonePhraseTrainer extends HTMLElement {
     // Corrected audio is tied to the phrase it was built for. Leaving it
     // playable after a phrase change would offer the learner "your voice,
     // corrected" for a phrase they are no longer looking at.
+    this._last = null;
     if (this._built) { this._clearCorrection(); this._render(); this._emitPhraseChange(); }
   }
 
@@ -381,6 +415,7 @@ export class TonePhraseTrainer extends HTMLElement {
   reset () {
     this._lastWavBlob = null;
     this._lastAttempt = null;
+    this._last = null;
     this._enableRawPlayback(false);
     this._clearCorrection();
     this._els.summary.textContent = '';
@@ -425,6 +460,7 @@ export class TonePhraseTrainer extends HTMLElement {
 
     this._bindHold();
     this._applyChrome();
+    this._applyOptions();
 
     const attr = this.getAttribute('phrase-index');
     if (attr !== null) {
@@ -440,6 +476,14 @@ export class TonePhraseTrainer extends HTMLElement {
     const hidePlayback = this.hasAttribute('hide-playback');
     this._els.playGroup.classList.toggle('hidden', hidePlayback);
     this._els.playFixedGroup.classList.toggle('hidden', hidePlayback);
+  }
+
+  /* The `options` attribute mounts or removes the Options panel. */
+  _applyOptions () {
+    const on = this.hasAttribute('options');
+    if (on && !this._options) this._options = mountOptions(this.shadowRoot, this._els.options);
+    else if (!on && this._options) { this._options.destroy(); this._options = null; }
+    this._els.options.classList.toggle('hidden', !on);
   }
 
   /*
@@ -526,9 +570,16 @@ export class TonePhraseTrainer extends HTMLElement {
   /* ---------------- recording ---------------- */
 
   async _ensureRecorder () {
+    // Mic constraints are fixed when the stream opens, so a changed micDsp
+    // option means reopening the microphone (see createRecorder).
+    if (this._recorder && this._recorderDsp !== CONFIG.micDsp) {
+      this._recorder.dispose();
+      this._recorder = null;
+    }
     if (this._recorder) return this._recorder;
     try {
       this._recorder = await createRecorder();
+      this._recorderDsp = CONFIG.micDsp;
       return this._recorder;
     } catch (err) {
       const msg = 'Microphone access was denied or unavailable: ' + (err.message || err);
@@ -546,6 +597,7 @@ export class TonePhraseTrainer extends HTMLElement {
     this._els.warn.classList.add('hidden');
     this._enableRawPlayback(false);
     this._clearCorrection();
+    this._last = null;
   }
 
   _startMeter () {
@@ -571,37 +623,70 @@ export class TonePhraseTrainer extends HTMLElement {
       return;
     }
 
-    // Snapshot for playback BEFORE analysis: analyzeWav transfers the
-    // ArrayBuffer to the Praat worker, detaching it on this thread, so a
-    // Blob built afterwards would be empty. Playback uses the original
-    // capture; only the analysis copy is denoised.
+    // Playback uses the original capture; only the copy analysisWav()
+    // builds for Praat is denoised. `samples` are kept too, so an Options
+    // change can re-run that.
     this._lastWavBlob = new Blob([wav], { type: 'audio/wav' });
     this._enableRawPlayback(true);
     this._els.summary.innerHTML = '<div class="diagnostic">Listening…</div>';
 
     try {
-      let analysisWav = wav;
-      if (CONFIG.denoise) {
-        try {
-          analysisWav = encodeWav(await denoise(samples, sampleRate), sampleRate);
-        } catch (err) {
-          console.warn('Denoising unavailable, scoring original audio:', err);
-        }
+      const analysis = await analyzeWav(await analysisWav(samples, sampleRate));
+      if (this.calibrating) {
+        this._scoreCalibration(analysis);
+      } else {
+        this._last = {
+          samples, sampleRate, analysis, durationSec, normalizer: this._normalizer.clone()
+        };
+        this._score(this._last, true);
       }
-      const analysis = await analyzeWav(analysisWav);
-      if (this.calibrating) this._scoreCalibration(analysis);
-      else this._score(analysis, durationSec);
     } catch (err) {
       console.error(err);
-      this._els.summary.innerHTML =
-        '<div class="diagnostic">Couldn\'t analyze that: ' +
-        escapeHtml(err.message || 'try again.') + '</div>';
+      this._showAnalysisError(err);
+    }
+  }
+
+  _showAnalysisError (err) {
+    this._els.summary.innerHTML =
+      '<div class="diagnostic">Couldn\'t analyze that: ' +
+      escapeHtml(err.message || 'try again.') + '</div>';
+  }
+
+  /* An Options change: redraw the last take from its kept analysis, or just
+   * the idle view (display options still apply to the bands). */
+  _rescoreLast () {
+    if (!this._built) return;
+    if (this._last) this._score(this._last, false);
+    else this._render();
+  }
+
+  /* Denoise + Praat again on the kept capture, then re-score. A later change,
+   * a new take or a phrase change makes this run's result stale; dropped. */
+  async _reanalyzeLast () {
+    const attempt = this._last;
+    if (!attempt) return;
+    const run = attempt.run = (attempt.run || 0) + 1;
+    const current = () => this._last === attempt && attempt.run === run;
+    this._els.summary.innerHTML = '<div class="diagnostic">Re-analysing…</div>';
+    try {
+      const analysis = await analyzeWav(await analysisWav(attempt.samples, attempt.sampleRate));
+      if (!current()) return;
+      attempt.analysis = analysis;
+      this._score(attempt, false);
+    } catch (err) {
+      console.error(err);
+      if (current()) this._showAnalysisError(err);
     }
   }
 
   /* ---------------- scoring ---------------- */
 
-  _score (analysis, durationSec) {
+  /*
+   * Score a kept take against its `normalizer` snapshot and show it. Shared by
+   * a new recording (isNew: commit it to the running reference, once) and by
+   * an Options re-score (isNew false: never commit again).
+   */
+  _score ({ analysis, durationSec, normalizer }, isNew) {
     const phrase = this.phrase;
     if (!phrase) return;
     const surface = phrase.surfaceTones;
@@ -610,14 +695,16 @@ export class TonePhraseTrainer extends HTMLElement {
     // scoring, so a position that legitimately accepts two realizations is
     // never judged against one arbitrary choice (see sandhi.js).
     const accepted = phrase.syllables.map((_s, i) => acceptedFor(phrase, i));
-    const res = extractUtteranceFeatures(analysis, this._normalizer, surface, accepted);
+    const res = extractUtteranceFeatures(analysis, normalizer, surface, accepted);
     if (!res.voiced) {
       this._els.summary.innerHTML =
         '<div class="diagnostic">' +
         escapeHtml(UNCERTAIN_REASON_TEXT[res.reason] || 'Try again.') +
         '</div>';
+      this._els.warn.classList.add('hidden');
+      this._clearCorrection();   // a re-score may have had one
       this._render();
-      this._emitAttempt(phrase, null, null, res, durationSec);
+      this._emitAttempt(phrase, null, null, res, durationSec, !isNew);
       return;
     }
 
@@ -626,8 +713,8 @@ export class TonePhraseTrainer extends HTMLElement {
     // construction rather than by two code paths agreeing.
     const { verdicts, matches } = scoreUtterance(res.syllables, surface, accepted);
 
-    // Built here, BEFORE the normalizer is committed below, for the same
-    // reason the scoring is: the corrected audio must be anchored on the
+    // Built from the same pre-commit `normalizer` the scoring used, for the
+    // same reason: the corrected audio must be anchored on the
     // register as it stood when this utterance began, so what the learner
     // hears agrees with the mark and the contour they were just shown. Only
     // the pitch points are computed now — the resynthesis itself is deferred
@@ -641,7 +728,7 @@ export class TonePhraseTrainer extends HTMLElement {
     // hear it "corrected" into the other form. Syllables already scored good
     // are left exactly as recorded (pitch-correct.js).
     this._correction =
-      buildCorrectedPitchPoints(analysis, res, matches, this._normalizer);
+      buildCorrectedPitchPoints(analysis, res, matches, normalizer);
     this._correctedWavBlob = null;
     this._correctionPromise = null;
     this._enableCorrectedPlayback(!!this._correction && !!this._lastWavBlob);
@@ -654,11 +741,11 @@ export class TonePhraseTrainer extends HTMLElement {
     // one — that label feeds the normalizer's tone-diversity gate.
     const producedTones = verdicts.map((v, i) =>
       (v && v.matchedTone !== undefined && v.matchedTone !== null) ? v.matchedTone : surface[i]);
-    commitUtteranceToNormalizer(this._normalizer, res.syllables, producedTones);
+    if (isNew) commitUtteranceToNormalizer(this._normalizer, res.syllables, producedTones);
 
     this._paint(phrase, res, verdicts, matches);
     this._updateStatusRow();
-    this._emitAttempt(phrase, res.syllables, verdicts, res, durationSec);
+    this._emitAttempt(phrase, res.syllables, verdicts, res, durationSec, !isNew);
   }
 
   /* ---------------- calibration ---------------- */
@@ -674,6 +761,7 @@ export class TonePhraseTrainer extends HTMLElement {
    */
   startCalibration () {
     this._calibration = new CalibrationSession(this._normalizer);
+    this._last = null;
     if (!this._calibration.active) { this._exitCalibration(); return; }
     this._els.calib.classList.remove('hidden');
     this._els.prev.disabled = true;
@@ -1114,13 +1202,18 @@ export class TonePhraseTrainer extends HTMLElement {
     this._enableCorrectedPlayback(false);
     btn.textContent = 'Correcting…';
 
+    // An Options change or a new take can replace the correction while this
+    // runs; a result for a superseded one is dropped, not cached.
+    const correction = this._correction;
+    const current = () => this._correction === correction;
     this._correctionPromise = (async () => {
       try {
         // resynthesizeWithPitch TRANSFERS its buffer to the worker, so this
         // must be a fresh copy from the Blob — the original capture buffer
         // was already detached by the analysis pass.
         const source = await this._lastWavBlob.arrayBuffer();
-        const wav = await resynthesizeWithPitch(source, this._correction.points);
+        const wav = await resynthesizeWithPitch(source, correction.points);
+        if (!current()) return null;
         this._correctedWavBlob = new Blob([wav], { type: 'audio/wav' });
         btn.textContent = 'Correct your voice';
         this._enableCorrectedPlayback(true);
@@ -1130,11 +1223,11 @@ export class TonePhraseTrainer extends HTMLElement {
         // Say so rather than leaving buttons that silently do nothing: a
         // dead control the learner keeps pressing is worse than an honest
         // one. The next attempt re-enables both.
-        btn.textContent = 'Correction unavailable';
+        if (current()) btn.textContent = 'Correction unavailable';
         this._emit('error', { message: err.message || String(err) });
         return null;
       } finally {
-        this._correctionPromise = null;
+        if (current()) this._correctionPromise = null;
       }
     })();
     return this._correctionPromise;
@@ -1201,11 +1294,16 @@ export class TonePhraseTrainer extends HTMLElement {
     this._emit('phrasechange', { index: this._index, phrase: this.phrase });
   }
 
-  _emitAttempt (phrase, syllableFeatures, verdicts, res, durationSec) {
-    const detail = buildAttemptDetail(
-      phrase, syllableFeatures, verdicts, res, durationSec,
-      this._normalizer.isRegisterTrusted()
-    );
+  _emitAttempt (phrase, syllableFeatures, verdicts, res, durationSec, rescored) {
+    const detail = {
+      ...buildAttemptDetail(
+        phrase, syllableFeatures, verdicts, res, durationSec,
+        this._normalizer.isRegisterTrusted()
+      ),
+      // Results under non-default settings must be distinguishable in a log.
+      config: configDiff(),
+      rescored
+    };
     this._lastAttempt = detail;
     this._emit('attempt', detail);
   }

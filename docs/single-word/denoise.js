@@ -9,7 +9,7 @@
  * clean case and the app has no way to know at runtime whether a given
  * recording is noisy, denoising is applied unconditionally rather than
  * gated on a detected condition. CONFIG.denoise (config.js) turns it off for
- * research comparisons; the hosts check it before calling denoise().
+ * research comparisons; analysisWav() below is the one place that checks it.
  *
  * Loaded from CDN on the MAIN thread, not a Worker: a full utterance's
  * worth of frames denoises in single-digit milliseconds (measured during
@@ -22,6 +22,9 @@
  * should fall back to scoring the original, un-denoised audio rather than
  * blocking practice over it — see ensureDenoiseReady()'s doc comment.
  */
+
+import { encodeWav } from './audio.js';
+import { CONFIG } from './config.js';
 
 const RNNOISE_VERSION = '2025.1.5';
 const CDN_URL = `https://cdn.jsdelivr.net/npm/@shiguredo/rnnoise-wasm@${RNNOISE_VERSION}/dist/rnnoise.js`;
@@ -86,4 +89,22 @@ export async function denoise (samples, sampleRateHz) {
     state.destroy();
   }
   return out;
+}
+
+/**
+ * The WAV to hand to Praat for one capture: denoised when CONFIG.denoise is
+ * on, otherwise the capture as recorded. Both hosts use it for a new attempt
+ * AND for re-analysing a kept one when an option changes, so the two paths
+ * cannot drift. Always a fresh buffer — analyzeWav transfers (detaches) it,
+ * and the samples must survive for the next re-analysis.
+ */
+export async function analysisWav (samples, sampleRate) {
+  if (CONFIG.denoise) {
+    try {
+      return encodeWav(await denoise(samples, sampleRate), sampleRate);
+    } catch (err) {
+      console.warn('Denoising unavailable, scoring original audio:', err);
+    }
+  }
+  return encodeWav(samples, sampleRate);
 }
