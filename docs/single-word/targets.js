@@ -130,6 +130,32 @@ export function getSyllableTargets (syllable) {
   return out;
 }
 
+/**
+ * How well a (syllable, tone) pair is attested in the training data — how
+ * many of the corpus's native speakers recorded it — as a short tooltip line
+ * plus a `weak` flag for anything short of every speaker (issue #4). Both
+ * apps show this, so the wording lives here once.
+ *
+ * Reads the RAW corpus count, not getSyllableTargets(): the band on screen
+ * is a per-tone shape (tone-match.js) that doesn't consult the per-syllable
+ * target, so whether that target passed bandAcceptedAs() is beside the
+ * point — the question is how much native evidence exists for this syllable.
+ *
+ * Returns null when there is nothing honest to say: a neutral/unknown tone,
+ * or targets.json never loaded (absence there means "unknown", not "unattested").
+ */
+export function attestation (syllable, tone, data = LOADED) {
+  if (!(tone >= 1 && tone <= 4) || !data || !data.syllables) return null;
+  const of = (data.speakers && data.speakers.length) || 6;
+  const n = (data.syllables[syllable] && data.syllables[syllable][tone] &&
+             data.syllables[syllable][tone].n) || 0;
+  let text;
+  if (n === 0) text = 'Training data: no native recordings of this syllable with this tone';
+  else if (n >= of) text = `Training data: recorded by all ${of} native speakers`;
+  else text = `Training data: recorded by only ${n} of ${of} native speakers`;
+  return { n, of, weak: n < of, text };
+}
+
 /** Convenience: just the coefs for one (syllable, tone) pair. */
 export function getTargetCoefs (syllable, tone) {
   return getSyllableTargets(syllable)[tone].coefs;
