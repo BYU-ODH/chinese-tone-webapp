@@ -257,7 +257,6 @@ function refreshWord () {
   const w = WORDS[state.wordIdx];
   els.hanzi.textContent = w.hanzi;
   els.pinyin.textContent = w.pinyin;
-  els.pinyin.className = 'pinyin t' + w.tone;
   els.gloss.textContent = w.gloss;
   state.takes = { off: null, on: null };
   els.resultOff.className = 'ab-result';

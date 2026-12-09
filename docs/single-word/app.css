@@ -1,8 +1,7 @@
 :root {
-  --t1: #e23636;
-  --t2: #f59e0b;
-  --t3: #16a34a;
-  --t4: #2563eb;
+  /* --good/--close/--bad are the ONLY green/amber/red on screen: tone
+     identity is not colour-coded (issue #8), so "tone 3" can't read as
+     "correct". Contours use viz.js's neutral palette instead. */
   --bg: #f8fafc;
   --fg: #0f172a;
   --muted: #64748b;
@@ -99,11 +98,6 @@ main {
   font-feature-settings: "liga" off;
 }
 
-.pinyin.t1 { color: var(--t1); }
-.pinyin.t2 { color: var(--t2); }
-.pinyin.t3 { color: var(--t3); }
-.pinyin.t4 { color: var(--t4); }
-
 .gloss {
   color: var(--muted);
   font-size: 0.95rem;
@@ -128,7 +122,9 @@ main {
   position: relative;
   width: 100%;
   margin: 0.5rem 0 1rem;
-  background: #fafbfc;
+  /* Same panel grey as the phrase trainer's --tt-plot-bg: the neutral band
+     palette was chosen against it. */
+  background: #f0f0f0;
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
