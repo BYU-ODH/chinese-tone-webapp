@@ -42,6 +42,7 @@
   tone-phrase-trainer { --tt-radius: 12px; }
   label.curriculum { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; }
   label.curriculum select { font: inherit; padding: 0.3rem 0.4rem; border-radius: 8px; }
+  label.review { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
   details {
     background: white;
     border: 1px solid #e2e8f0;
@@ -90,6 +91,9 @@
       <option value="">Built-in phrases</option>
     </select>
   </label>
+  <label class="review" title="Hide the target contours and tone marks until you hover or tap a word">
+    <input type="checkbox" id="review"> Review mode: hide tones until you hover or tap a word
+  </label>
 
   <tone-phrase-trainer id="trainer"></tone-phrase-trainer>
 
@@ -122,6 +126,11 @@
     const file = picker.value;
     const phrases = file ? (await import(new URL(file, new URL('./curricula/', import.meta.url)))).PHRASES : PHRASES;
     if (picker.value === file) trainer.phrases = phrases;   // ignore a superseded pick
+  });
+
+  // Review mode is just the component's reveal-on-hover attribute, toggled.
+  document.getElementById('review').addEventListener('change', (e) => {
+    trainer.toggleAttribute('reveal-on-hover', e.target.checked);
   });
 
   trainer.addEventListener('attempt', (e) => {
