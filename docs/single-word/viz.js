@@ -27,7 +27,12 @@
  *   The old classifier DID score it invisibly, which is why a perfectly shaped
  *   T4 held 0.8 s came back 'bad' with a picture showing a perfect match.
  *
- * Tone-color coding (matched in app.css): T1 red, T2 orange, T3 green, T4 blue.
+ * COLOUR. Green, amber and red mean good, close and bad (app.css --good /
+ * --close / --bad), so nothing drawn here may use them. Bands used to be
+ * tone-coloured (T1 red ... T3 green), which made "this is tone 3" look like
+ * "you got it right" (issue #8). Every band is now one neutral teal with a grey
+ * guide and a near-black learner line — the same palette the phrase trainer
+ * uses — and tone identity is not colour-coded at all.
  */
 
 import { sampleCoefs, SAMPLES } from './tone-match.js';
@@ -35,12 +40,15 @@ import { sampleCoefs, SAMPLES } from './tone-match.js';
 const Y_MIN = -10;
 const Y_MAX = 10;
 
-const TONE_COLORS = {
-  1: '#e23636',
-  2: '#f59e0b',
-  3: '#16a34a',
-  4: '#2563eb'
-};
+/**
+ * The neutral band palette. Exported so the phrase trainer falls back to the
+ * same values when its host doesn't set --tt-band / --tt-guide, rather than
+ * keeping a second copy of the hex codes that could drift.
+ */
+export const DEFAULT_PALETTE = Object.freeze({
+  band: '#9cc6cf',
+  guide: '#7a7a7a'
+});
 
 /* ------------------------------------------------------------------ */
 /*  Geometry                                                            */
@@ -134,20 +142,19 @@ function fillTube (ctx, curve, radius, w, h, color, alpha) {
  * The target: a 'close' tube, a 'good' tube inside it, and the reference
  * contour itself as a dashed guideline down the middle.
  *
- * Coloured by tone unless the caller passes a `palette` ({ band, guide }): the
- * phrase trainer draws every band in one neutral colour, because its verdicts
- * are green/yellow/red and a tone-coloured band would read as a verdict.
+ * Drawn in the neutral palette (DEFAULT_PALETTE unless the caller passes its
+ * own { band, guide }), never a tone colour: verdicts are green/amber/red and a
+ * tone-coloured band would read as a verdict.
  */
 function drawBand (ctx, ref, w, h, palette) {
-  const color = (palette && palette.band) || TONE_COLORS[ref.tone] || '#94a3b8';
-  // A single neutral colour carries no tone identity, so it can afford to be
-  // solid; the tone colours stay pale so the contour on top stays legible.
-  const [closeAlpha, goodAlpha] = palette ? [0.45, 1] : [0.10, 0.20];
-  fillTube(ctx, ref.curve, ref.tolerance.close, w, h, color, closeAlpha);
-  fillTube(ctx, ref.curve, ref.tolerance.good, w, h, color, goodAlpha);
+  const color = (palette && palette.band) || DEFAULT_PALETTE.band;
+  // One neutral colour carries no meaning of its own, so the good tube can be
+  // solid; the near-black contour on top stays legible against the pale teal.
+  fillTube(ctx, ref.curve, ref.tolerance.close, w, h, color, 0.45);
+  fillTube(ctx, ref.curve, ref.tolerance.good, w, h, color, 1);
 
   ctx.save();
-  ctx.strokeStyle = (palette && palette.guide) || color;
+  ctx.strokeStyle = (palette && palette.guide) || DEFAULT_PALETTE.guide;
   ctx.globalAlpha = 0.55;
   ctx.lineWidth = 2;
   ctx.setLineDash([4, 4]);
@@ -213,7 +220,7 @@ function drawScoredContour (ctx, curve, shift, w, h) {
  *     idle/unvoiced. Supplies the contour's vertical shift.
  *   @param {object|null} entry.features extractSyllableFeatures() struct; its
  *     `coefs` are the fit that gets drawn.
- * @param {object} [palette]  { band, guide } colours replacing the tone colours
+ * @param {object} [palette]  { band, guide } overriding DEFAULT_PALETTE
  */
 export function renderSyllable (canvas, entry, palette = null) {
   const { ctx, w, h } = setupCanvas(canvas);

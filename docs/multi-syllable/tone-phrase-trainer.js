@@ -130,7 +130,7 @@ import { CalibrationSession, shouldCalibrate } from '../single-word/calibration.
 import {
   extractUtteranceFeatures, scoreUtterance, commitUtteranceToNormalizer
 } from '../single-word/utterance.js';
-import { renderUtterance } from '../single-word/viz.js';
+import { renderUtterance, DEFAULT_PALETTE } from '../single-word/viz.js';
 import { buildCorrectedPitchPoints, allScoredGood } from '../single-word/pitch-correct.js';
 import { loadTargets } from '../single-word/targets.js';
 import { buildReferences } from '../single-word/tone-match.js';
@@ -785,8 +785,8 @@ export class TonePhraseTrainer extends HTMLElement {
   _palette () {
     const css = getComputedStyle(this);
     return {
-      band: css.getPropertyValue('--tt-band').trim() || '#9cc6cf',
-      guide: css.getPropertyValue('--tt-guide').trim() || '#7a7a7a'
+      band: css.getPropertyValue('--tt-band').trim() || DEFAULT_PALETTE.band,
+      guide: css.getPropertyValue('--tt-guide').trim() || DEFAULT_PALETTE.guide
     };
   }
 

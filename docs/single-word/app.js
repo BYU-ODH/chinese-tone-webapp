@@ -559,7 +559,6 @@ function refreshWord () {
   const w = currentWord();
   els.hanzi.textContent = w.hanzi;
   els.pinyin.textContent = w.pinyin;
-  els.pinyin.className = 'pinyin t' + w.tone;
   els.gloss.textContent = w.gloss;
   els.feedback.innerHTML = '';
   enableRawPlayback(false);
