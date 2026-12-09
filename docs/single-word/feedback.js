@@ -24,6 +24,7 @@
  */
 
 import { buildReferences, matchSyllable } from './tone-match.js';
+import { CONFIG } from './config.js';
 
 /* Mean-square of Legendre P_k over [-1, 1] is 1 / (2k + 1): the weight that
  * turns a coefficient difference into its share of the drawn deviation. */
@@ -73,7 +74,8 @@ export function explainMatch (features, match, opts = {}) {
   }
 
   // Would the shape pass if the height were right? Then height is the miss.
-  if (match.shapeRms <= match.ref.tolerance.good) {
+  // (CONFIG.heightMissShapeFactor scales that bar; 1 = exactly the good band.)
+  if (match.shapeRms <= match.ref.tolerance.good * CONFIG.heightMissShapeFactor) {
     return { ...base, kind: 'height', message: heightMessage(match.heightOffset) };
   }
   return { ...base, kind: 'shape', message: shapeMessage(target, features.coefs, match.ref) };

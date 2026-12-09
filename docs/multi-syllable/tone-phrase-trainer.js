@@ -151,6 +151,7 @@ import {
   buildAttemptDetail, escapeHtml
 } from './result.js';
 import { COMPONENT_CSS } from './styles.js';
+import { CONFIG } from '../single-word/config.js';
 
 /*
  * Download glyph — arrow into a tray. Inline rather than a font or an <img>
@@ -564,7 +565,7 @@ export class TonePhraseTrainer extends HTMLElement {
   async _stopRecording () {
     if (!this._recorder) return;
     const { wav, durationSec, samples, sampleRate } = await this._recorder.stop();
-    if (!wav || durationSec < 0.15) {
+    if (!wav || durationSec < CONFIG.minDurationSec) {
       this._els.summary.innerHTML =
         '<div class="diagnostic">Hold the button while you say the whole phrase.</div>';
       return;
@@ -580,10 +581,12 @@ export class TonePhraseTrainer extends HTMLElement {
 
     try {
       let analysisWav = wav;
-      try {
-        analysisWav = encodeWav(await denoise(samples, sampleRate), sampleRate);
-      } catch (err) {
-        console.warn('Denoising unavailable, scoring original audio:', err);
+      if (CONFIG.denoise) {
+        try {
+          analysisWav = encodeWav(await denoise(samples, sampleRate), sampleRate);
+        } catch (err) {
+          console.warn('Denoising unavailable, scoring original audio:', err);
+        }
       }
       const analysis = await analyzeWav(analysisWav);
       if (this.calibrating) this._scoreCalibration(analysis);

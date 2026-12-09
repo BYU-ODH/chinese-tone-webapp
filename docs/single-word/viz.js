@@ -18,7 +18,8 @@
  *   Drawing it would put a line on screen that the verdict does not describe,
  *   which is the exact failure this module was rewritten to remove. The fit is
  *   smoother than the truth; that is a fair trade for it being the truth about
- *   the scoring.
+ *   the scoring. (A researcher can still ask for it — CONFIG.displayContour
+ *   'raw' or 'both' in config.js — to see what the fit smoothed away.)
  *
  *   Duration. The band's x-axis is normalized per syllable, so nothing here can
  *   express how long the syllable was — and nothing needs to, because
@@ -35,10 +36,11 @@
  * uses — and tone identity is not colour-coded at all.
  */
 
-import { sampleCoefs, SAMPLES } from './tone-match.js';
+import { scoredCurve } from './tone-match.js';
+import { CONFIG } from './config.js';
 
-const Y_MIN = -10;
-const Y_MAX = 10;
+/* Vertical extent: ±CONFIG.displayRangeSt semitones (10 by default). */
+const yMax = () => CONFIG.displayRangeSt;
 
 /**
  * The neutral band palette. Exported so the phrase trainer falls back to the
@@ -73,14 +75,18 @@ const PAD_Y = 18;
 function xToPx (x, w) { return PAD_X + x * (w - 2 * PAD_X); }
 function yToPx (y, h) {
   const inner = h - 2 * PAD_Y;
-  const t = (y - Y_MIN) / (Y_MAX - Y_MIN);
+  const t = (y + yMax()) / (2 * yMax());
   return PAD_Y + (1 - t) * inner;
 }
 
-/** Normalized x for sample i of a SAMPLES-long curve. */
-function sampleX (i) { return i / (SAMPLES - 1); }
+/** Normalized x for sample i of an n-long curve. */
+function sampleX (i, n) { return i / (n - 1); }
 
-function clamp (x, lo, hi) { return x < lo ? lo : (x > hi ? hi : x); }
+/* Clamp to the drawable range, `inset` semitones inside its edges. */
+function clampY (y, inset = 0) {
+  const m = yMax() - inset;
+  return y < -m ? -m : (y > m ? m : y);
+}
 
 /* ------------------------------------------------------------------ */
 /*  Drawing                                                             */
@@ -126,12 +132,12 @@ function fillTube (ctx, curve, radius, w, h, color, alpha) {
   ctx.globalAlpha = alpha;
   ctx.beginPath();
   for (let i = 0; i < curve.length; i++) {
-    const px = xToPx(sampleX(i), w);
-    const py = yToPx(clamp(curve[i] + radius, Y_MIN, Y_MAX), h);
+    const px = xToPx(sampleX(i, curve.length), w);
+    const py = yToPx(clampY(curve[i] + radius), h);
     if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   }
   for (let i = curve.length - 1; i >= 0; i--) {
-    ctx.lineTo(xToPx(sampleX(i), w), yToPx(clamp(curve[i] - radius, Y_MIN, Y_MAX), h));
+    ctx.lineTo(xToPx(sampleX(i, curve.length), w), yToPx(clampY(curve[i] - radius), h));
   }
   ctx.closePath();
   ctx.fill();
@@ -150,18 +156,18 @@ function drawBand (ctx, ref, w, h, palette) {
   const color = (palette && palette.band) || DEFAULT_PALETTE.band;
   // One neutral colour carries no meaning of its own, so the good tube can be
   // solid; the near-black contour on top stays legible against the pale teal.
-  fillTube(ctx, ref.curve, ref.tolerance.close, w, h, color, 0.45);
-  fillTube(ctx, ref.curve, ref.tolerance.good, w, h, color, 1);
+  fillTube(ctx, ref.curve, ref.tolerance.close, w, h, color, CONFIG.closeBandAlpha);
+  fillTube(ctx, ref.curve, ref.tolerance.good, w, h, color, CONFIG.goodBandAlpha);
 
   ctx.save();
   ctx.strokeStyle = (palette && palette.guide) || DEFAULT_PALETTE.guide;
-  ctx.globalAlpha = 0.55;
+  ctx.globalAlpha = CONFIG.guideAlpha;
   ctx.lineWidth = 2;
   ctx.setLineDash([4, 4]);
   ctx.beginPath();
   for (let i = 0; i < ref.curve.length; i++) {
-    const px = xToPx(sampleX(i), w);
-    const py = yToPx(clamp(ref.curve[i], Y_MIN, Y_MAX), h);
+    const px = xToPx(sampleX(i, ref.curve.length), w);
+    const py = yToPx(clampY(ref.curve[i]), h);
     if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   }
   ctx.stroke();
@@ -173,27 +179,38 @@ function drawBand (ctx, ref, w, h, palette) {
  * the match applied. Both halves matter — the fit is what was measured, and the
  * shift is what the measurement forgave — so this is the comparison the verdict
  * was computed from, drawn.
+ *
+ * Also draws the raw track (CONFIG.displayContour), whose unvoiced frames are
+ * NaN: the line breaks there and the end dots go on the first and last voiced
+ * frames. `faint` is the raw track drawn under the scored line ('both').
  */
-function drawScoredContour (ctx, curve, shift, w, h) {
+function drawContour (ctx, curve, shift, w, h, faint = false) {
+  const n = curve.length;
+  const at = i => [xToPx(sampleX(i, n), w), yToPx(clampY(curve[i] + shift, 0.5), h)];
   ctx.save();
   ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 3;
+  ctx.lineWidth = faint ? CONFIG.contourLineWidth / 2 : CONFIG.contourLineWidth;
+  if (faint) ctx.globalAlpha = 0.5;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.beginPath();
-  for (let i = 0; i < curve.length; i++) {
-    const px = xToPx(sampleX(i), w);
-    const py = yToPx(clamp(curve[i] + shift, Y_MIN + 0.5, Y_MAX - 0.5), h);
-    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  let penDown = false;
+  for (let i = 0; i < n; i++) {
+    if (!Number.isFinite(curve[i])) { penDown = false; continue; }
+    const [px, py] = at(i);
+    if (penDown) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+    penDown = true;
   }
   ctx.stroke();
+  if (faint) { ctx.restore(); return; }
 
   // End-cap dots, so a short contour still reads as a line with direction.
+  const first = curve.findIndex(Number.isFinite);
   ctx.fillStyle = '#0f172a';
-  for (const i of [0, curve.length - 1]) {
+  for (const i of first < 0 ? [] : [first, curve.findLastIndex(Number.isFinite)]) {
+    const [px, py] = at(i);
     ctx.beginPath();
-    ctx.arc(xToPx(sampleX(i), w), yToPx(clamp(curve[i] + shift, Y_MIN + 0.5, Y_MAX - 0.5), h),
-      4, 0, Math.PI * 2);
+    ctx.arc(px, py, 4, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -236,7 +253,13 @@ export function renderSyllable (canvas, entry, palette = null) {
     // no match (an unscored syllable) the contour is drawn where it actually
     // sits, unmoved, rather than being quietly aligned to something.
     const shift = (entry.match && Number.isFinite(entry.match.shift)) ? entry.match.shift : 0;
-    drawScoredContour(ctx, sampleCoefs(features.coefs), shift, w, h);
+    // The raw track spans the whole syllable, not just the vowel core the band
+    // and the fit cover, so it is stretched across the same width: a picture
+    // of what the fit smoothed away, not a second scored line.
+    const mode = CONFIG.displayContour;
+    const raw = mode !== 'fit' && Array.isArray(features.displayValues) ? features.displayValues : null;
+    if (raw) drawContour(ctx, raw, shift, w, h, mode === 'both');
+    if (!raw || mode === 'both') drawContour(ctx, scoredCurve(features), shift, w, h);
   }
 }
 

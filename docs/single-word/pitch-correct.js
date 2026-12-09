@@ -26,15 +26,15 @@
  * Now:
  *   - a syllable scored 'good' is not touched at all;
  *   - a 'close' syllable is moved frame by frame onto the nearest point of
- *     the band (to CORRECTION_MARGIN of its radius, so the result is inside
+ *     the band (to CONFIG.correctionMargin of its radius, so the result is inside
  *     it, not on its edge), measured in the same shifted coordinates the
  *     canvas uses — so a height miss is corrected as a height change, a shape
  *     miss as a shape change, and the learner's own register is kept;
  *   - a 'bad' syllable is moved onto the reference centre line instead (see
- *     BAD_CORRECTION_MARGIN), still at the shift it was drawn at: its shape
+ *     CONFIG.badCorrectionMargin), still at the shift it was drawn at: its shape
  *     is the error, so nudging it to the band edge keeps the error;
  *   - on 'close' syllables the recording's own frame-to-frame detail is kept
- *     on top of the moved line (see RESIDUAL_MAX_ST), so the learner's
+ *     on top of the moved line (see CONFIG.residualMaxSt), so the learner's
  *     micro-prosody (jitter, onset perturbations) survives, which is much of
  *     what makes it sound like them.
  *
@@ -46,17 +46,23 @@
  *   - syllables the analyzer couldn't score. If we couldn't measure it we
  *     have no business asserting what it should have been;
  *   - syllables with too little periodic content for PSOLA to retime (see
- *     MIN_VOICED_FRACTION), which would otherwise come back unchanged and
+ *     CONFIG.minVoicedFraction), which would otherwise come back unchanged and
  *     be presented as corrected;
  *   - everything outside the segmented span: leading/trailing silence,
  *     breath, room noise.
+ *
+ * CONFIG.correctionTarget 'centre' (config.js) restores the old behaviour for
+ * comparison: every scored syllable, good ones included, is treated as 'bad'
+ * above — moved onto the reference centre line with no micro-detail kept.
+ * The tunables below are CONFIG values, read at call time; each comment says
+ * why its default is what it is.
  */
 
 import { movingAverage } from './features.js';
-import { PITCH_FLOOR_HZ, PITCH_CEILING_HZ } from './praat-analysis.js';
+import { CONFIG } from './config.js';
 
 /*
- * Smoothing window applied to the finished contour before it becomes pitch
+ * CONFIG.correctionSmoothSec (25 ms): smoothing window applied to the finished contour before it becomes pitch
  * points. Its real job is the seam between adjacent syllables: two target
  * curves meeting at a boundary can differ by 9+ semitones (T4's -4.3 ST
  * endpoint into T1's +5 ST), and across continuously voiced audio — a nasal
@@ -67,18 +73,16 @@ import { PITCH_FLOOR_HZ, PITCH_CEILING_HZ } from './praat-analysis.js';
  * UNCORRECTED stretches, which is a free win: frame-level tracker jitter
  * re-imposed through PSOLA sounds rough.
  */
-const SMOOTH_SEC = 0.025;
 
 /*
- * Where inside the band a corrected frame lands, as a fraction of the 'good'
+ * CONFIG.correctionMargin (0.7): where inside the band a corrected frame lands, as a fraction of the 'good'
  * radius. Pointwise clipping to r guarantees RMS ≤ r, so any value ≤ 1 would
  * pass; below 1 leaves room for what resynthesis and re-analysis add, so the
  * corrected audio is comfortably inside rather than balanced on the edge.
  */
-const CORRECTION_MARGIN = 0.7;
 
 /*
- * The same, for a syllable scored 'bad': 0, i.e. onto the reference centre
+ * CONFIG.badCorrectionMargin: the same, for a syllable scored 'bad': 0, i.e. onto the reference centre
  * line. The minimal nudge is right for a near miss, where the learner's own
  * shape is mostly correct and only needs pulling in. A bad production's shape
  * is the mistake; clipping it to the band edge hands it back as a clipped copy
@@ -88,9 +92,13 @@ const CORRECTION_MARGIN = 0.7;
  * (meanDelta) is unchanged, so a bad SHAPE at an acceptable height still keeps
  * the learner's level.
  */
-const BAD_CORRECTION_MARGIN = 0;
 
-const marginFor = m => (m.verdict === 'bad' ? BAD_CORRECTION_MARGIN : CORRECTION_MARGIN);
+/* Corrected as a 'bad' syllable: onto the centre line, no detail kept. */
+const asBad = m => m.verdict === 'bad' || CONFIG.correctionTarget === 'centre';
+const marginFor = m => {
+  if (CONFIG.correctionTarget === 'centre') return 0;
+  return m.verdict === 'bad' ? CONFIG.badCorrectionMargin : CONFIG.correctionMargin;
+};
 
 /* Uniform samples over normalized time for the mean-preserving adjustment —
  * the same grid tone-match.js computes its RMS over. */
@@ -98,21 +106,19 @@ const MEAN_SAMPLES = 41;
 
 /*
  * What of the recording survives inside a corrected syllable: its frame-to-
- * frame detail around a local running mean (RESIDUAL_SMOOTH_SEC), clamped to
- * ±RESIDUAL_MAX_ST. That is the micro-prosody — jitter, onset perturbation —
+ * frame detail around a local running mean (CONFIG.residualSmoothSec), clamped to
+ * ±CONFIG.residualMaxSt. That is the micro-prosody — jitter, onset perturbation —
  * that makes a resynthesis sound like its speaker. Anything larger is not
  * prosody but a tracking artifact (a creaky tail read an octave off) or the
  * gap between the raw track and the smoothed, filtered frames the score was
  * fitted to; carrying either through would put the corrected line somewhere
  * other than the band it was corrected into, which is exactly what
- * test_pitch_correct.mjs caught on steep T4 falls.
+ * test_pitch_correct.mjs caught on steep T4 falls. Defaults 50 ms and 1 ST.
  */
-const RESIDUAL_SMOOTH_SEC = 0.05;
-const RESIDUAL_MAX_ST = 1.0;
 
 /*
- * A syllable is only correctable if the tracker actually found voice across
- * this fraction of the window being rewritten.
+ * CONFIG.minVoicedFraction (0.5): a syllable is only correctable if the
+ * tracker actually found voice across this fraction of the window being rewritten.
  *
  * PSOLA moves pitch by retiming glottal pulses. Where there are no pulses —
  * a syllable swallowed into creak, a whispered or half-articulated attempt —
@@ -129,7 +135,6 @@ const RESIDUAL_MAX_ST = 1.0;
  * plenty of perfectly correctable syllables have gappy contours, and
  * refusing those would cost the learner feedback for nothing.
  */
-const MIN_VOICED_FRACTION = 0.5;
 
 /** Legendre orders 0..3 evaluated at tn in [-1, +1]. Same curve as viz.js. */
 function legendreAt (coefs, tn) {
@@ -169,7 +174,7 @@ export function buildCorrectedPitchPoints (analysis, res, matches, normalizer) {
   const correctable = spans.map((_span, i) => {
     const f = res.syllables[i];
     const m = matches && matches[i];
-    return !!(f && f.voiced && m && m.verdict !== 'good' && Number.isFinite(m.shift) &&
+    return !!(f && f.voiced && m && (m.verdict !== 'good' || asBad(m)) && Number.isFinite(m.shift) &&
       m.ref && Array.isArray(m.ref.coefs) && m.ref.coefs.length >= 4);
   });
   if (!correctable.some(Boolean)) return null;
@@ -233,21 +238,21 @@ export function buildCorrectedPitchPoints (analysis, res, matches, normalizer) {
    * 1.6 ST on a real recording. Removing that mean keeps the learner's level
    * and still lands inside the band: the residual becomes clip(e) − mean + the
    * original height offset, so rms² ≤ r² + heightOffset² ≤ 2r², i.e. ≤ 0.99 of
-   * the good radius at CORRECTION_MARGIN 0.7 (and just |heightOffset| for a
+   * the good radius at CONFIG.correctionMargin 0.7 (and just |heightOffset| for a
    * bad syllable, whose clip is to the centre line). A real height miss keeps
    * the plain clip, so it IS corrected as height.
    */
   const meanDelta = spans.map((_s, i) => {
     if (!correctable[i]) return 0;
     const m = matches[i];
-    if (Math.abs(m.heightOffset) > CORRECTION_MARGIN * m.ref.tolerance.good) return 0;
+    if (Math.abs(m.heightOffset) > CONFIG.correctionMargin * m.ref.tolerance.good) return 0;
     let sum = 0;
     for (let j = 0; j < MEAN_SAMPLES; j++) sum += clipDelta(i, -1 + 2 * j / (MEAN_SAMPLES - 1));
     return sum / MEAN_SAMPLES;
   });
   const deltaAt = (syl, tn) => clipDelta(syl, tn) - meanDelta[syl];
 
-  // Too little periodic content to retime (see MIN_VOICED_FRACTION).
+  // Too little periodic content to retime (see CONFIG.minVoicedFraction).
   correctable.forEach((c, i) => {
     if (!c) return;
     const core = coreFrames[i];
@@ -259,7 +264,7 @@ export function buildCorrectedPitchPoints (analysis, res, matches, normalizer) {
       total++;
       if (Number.isFinite(hz[k]) && hz[k] > 0) voiced++;
     }
-    if (total > 0 && voiced / total < MIN_VOICED_FRACTION) correctable[i] = false;
+    if (total > 0 && voiced / total < CONFIG.minVoicedFraction) correctable[i] = false;
   });
 
   if (!correctable.some(Boolean)) return null;
@@ -280,7 +285,7 @@ export function buildCorrectedPitchPoints (analysis, res, matches, normalizer) {
     const f = hz[k];
     rawLog[k] = (Number.isFinite(f) && f > 0) ? Math.log2(f) : NaN;
   }
-  const localMean = movingAverage(rawLog, Math.max(3, Math.round(RESIDUAL_SMOOTH_SEC / dx) | 1));
+  const localMean = movingAverage(rawLog, Math.max(3, Math.round(CONFIG.residualSmoothSec / dx) | 1));
 
   // --- Desired contour, frame by frame, in log2 Hz ----------------------
   // Inside a corrected syllable: the corrected drawn line (the learner's own
@@ -306,9 +311,10 @@ export function buildCorrectedPitchPoints (analysis, res, matches, normalizer) {
     // A bad syllable's track is where the creak and octave junk live, and its
     // line is the reference's, not the learner's — there is no micro-prosody
     // of theirs riding on it to keep.
-    const detail = (matches[i].verdict !== 'bad' &&
+    const maxSt = CONFIG.residualMaxSt;
+    const detail = (!asBad(matches[i]) &&
         Number.isFinite(rawLog[k]) && Number.isFinite(localMean[k]))
-      ? Math.max(-RESIDUAL_MAX_ST, Math.min(RESIDUAL_MAX_ST, 12 * (rawLog[k] - localMean[k]))) / 12
+      ? Math.max(-maxSt, Math.min(maxSt, 12 * (rawLog[k] - localMean[k]))) / 12
       : 0;
     desiredLog[k] = line + detail;
   }
@@ -316,7 +322,7 @@ export function buildCorrectedPitchPoints (analysis, res, matches, normalizer) {
   // Smooth in the log domain (semitones are log pitch; smoothing raw Hz
   // would bias every transition downward). movingAverage already ignores
   // NaN neighbours, so unvoiced gaps don't drag the ends of a run.
-  const window = Math.max(3, Math.round(SMOOTH_SEC / dx) | 1);
+  const window = Math.max(3, Math.round(CONFIG.correctionSmoothSec / dx) | 1);
   const smoothed = movingAverage(desiredLog, window);
 
   const tMax = analysis.duration > 0 ? analysis.duration : t0 + (N - 1) * dx;
@@ -328,7 +334,7 @@ export function buildCorrectedPitchPoints (analysis, res, matches, normalizer) {
     if (time < 0 || time > tMax) continue;
     // Clamp to the tracker's own range: a point outside it describes a pitch
     // this pipeline could not have measured and cannot meaningfully re-impose.
-    const fq = Math.min(PITCH_CEILING_HZ, Math.max(PITCH_FLOOR_HZ, Math.pow(2, v)));
+    const fq = Math.min(CONFIG.pitchCeilingHz, Math.max(CONFIG.pitchFloorHz, Math.pow(2, v)));
     points.push({ time, hz: fq });
   }
   // Praat needs two points to define a contour; one is a constant pitch, and
@@ -349,8 +355,11 @@ export function buildCorrectedPitchPoints (analysis, res, matches, normalizer) {
 /**
  * True when there is nothing to correct because every scored syllable was
  * already good — so a caller can say so instead of silently hiding the button.
+ * Never true under CONFIG.correctionTarget 'centre', which corrects good
+ * syllables too.
  */
 export function allScoredGood (matches) {
+  if (CONFIG.correctionTarget === 'centre') return false;
   const scored = (matches || []).filter(Boolean);
   return scored.length > 0 && scored.every(m => m.verdict === 'good');
 }

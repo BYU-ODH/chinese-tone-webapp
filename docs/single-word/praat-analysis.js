@@ -4,7 +4,10 @@
  * headless Node tests (test_pipeline.mjs, test_realaudio.mjs, which run it via
  * praat-wasm directly). These are pure functions with no worker/DOM deps.
  *
- * Parameters are tuned for tone analysis across child and adult voices:
+ * Every number below is a CONFIG value (config.js), read when the script is
+ * built; the script string is built on the main thread and posted to the
+ * worker, so a change applies to the next analysis with no worker change.
+ * The defaults are tuned for tone analysis across child and adult voices:
  *   pitch floor 75 Hz   (catches T3 dips that can drop into the 90–110 Hz
  *                        region for kids and below 80 Hz for adult males)
  *   pitch ceiling 600 Hz (covers excited child T1 / T4 onsets)
@@ -17,6 +20,8 @@
  * period-counting pass) for zero downstream signal. Dropped 2026-07-22.
  */
 
+import { CONFIG, DEFAULTS } from './config.js';
+
 /*
  * Pitch tracking range, shared by every Praat pass in this file. The
  * resynthesis pass (buildResynthesisScript) MUST use the same range as the
@@ -26,8 +31,11 @@
  * T3 at the floor, excited T1/T4 onsets at the ceiling) where tone feedback
  * matters most.
  */
-export const PITCH_FLOOR_HZ = 75;
-export const PITCH_CEILING_HZ = 600;
+export const PITCH_FLOOR_HZ = DEFAULTS.pitchFloorHz;     // live: CONFIG.pitchFloorHz
+export const PITCH_CEILING_HZ = DEFAULTS.pitchCeilingHz; // live: CONFIG.pitchCeilingHz
+
+/* Praat's "yes"/"no" for a boolean argument. */
+const yesNo = b => (b ? '"yes"' : '"no"');
 
 /**
  * Praat script: given a selected Sound, emit structured analysis output.
@@ -35,6 +43,7 @@ export const PITCH_CEILING_HZ = 600;
  * blocks, parsed by parseAnalysisOutput().
  */
 export function buildAnalysisScript (soundId) {
+  const c = CONFIG;
   return `
 writeInfoLine: "BEGIN"
 selectObject: ${soundId}
@@ -48,7 +57,7 @@ appendInfoLine: "SAMPLERATE ", fixed$(sr, 1)
 #       voicingThreshold, octaveCost, octaveJumpCost, voicedUnvoicedCost,
 #       ceiling
 selectObject: ${soundId}
-To Pitch (ac): 0.005, ${PITCH_FLOOR_HZ}, 15, "no", 0.01, 0.30, 0.01, 0.35, 0.14, ${PITCH_CEILING_HZ}
+To Pitch (ac): ${c.analysisTimeStep}, ${c.pitchFloorHz}, ${c.pitchMaxCandidates}, ${yesNo(c.pitchVeryAccurate)}, ${c.pitchSilenceThreshold}, ${c.pitchVoicingThreshold}, ${c.pitchOctaveCost}, ${c.pitchOctaveJumpCost}, ${c.pitchVoicedUnvoicedCost}, ${c.pitchCeilingHz}
 pitchId = selected("Pitch")
 nFrames = Get number of frames
 dx = Get time step
@@ -71,7 +80,7 @@ removeObject: pitchId
 
 # --- Intensity ---
 selectObject: ${soundId}
-To Intensity: ${PITCH_FLOOR_HZ}, 0.005, "yes"
+To Intensity: ${c.pitchFloorHz}, ${c.analysisTimeStep}, "yes"
 intensityId = selected("Intensity")
 nIntFrames = Get number of frames
 intDx = Get time step
@@ -93,9 +102,9 @@ appendInfoLine: "endvalues"
 removeObject: intensityId
 
 # --- Harmonicity (HNR) ---
-# Time step matches pitch (0.005) so the per-frame contour aligns with F0.
+# Time step matches pitch so the per-frame contour aligns with F0.
 selectObject: ${soundId}
-To Harmonicity (cc): 0.005, ${PITCH_FLOOR_HZ}, 0.1, 1.0
+To Harmonicity (cc): ${c.analysisTimeStep}, ${c.pitchFloorHz}, ${c.hnrSilenceThreshold}, ${c.hnrPeriodsPerWindow}
 hnrId = selected("Harmonicity")
 hnrMean = Get mean: 0, 0
 if hnrMean = undefined
@@ -228,7 +237,7 @@ duration = Get total duration
 
 # Manipulation's own pitch range must match the analysis pass (see the
 # PITCH_FLOOR_HZ / PITCH_CEILING_HZ comment above).
-To Manipulation: 0.01, ${PITCH_FLOOR_HZ}, ${PITCH_CEILING_HZ}
+To Manipulation: ${CONFIG.resynthTimeStep}, ${CONFIG.pitchFloorHz}, ${CONFIG.pitchCeilingHz}
 manId = selected("Manipulation")
 
 Create PitchTier: "corrected", 0, duration

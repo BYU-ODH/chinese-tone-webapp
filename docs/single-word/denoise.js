@@ -8,7 +8,8 @@
  * Quiet essentially unchanged (63.7%→63.2%). Since it doesn't regress the
  * clean case and the app has no way to know at runtime whether a given
  * recording is noisy, denoising is applied unconditionally rather than
- * gated on a detected condition.
+ * gated on a detected condition. CONFIG.denoise (config.js) turns it off for
+ * research comparisons; the hosts check it before calling denoise().
  *
  * Loaded from CDN on the MAIN thread, not a Worker: a full utterance's
  * worth of frames denoises in single-digit milliseconds (measured during

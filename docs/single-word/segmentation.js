@@ -28,7 +28,8 @@
  * even-splitting the clip in half (best: +0.6pp over baseline). This
  * wasn't an untuned-threshold problem — blind acoustic prominence alone
  * just doesn't reliably locate the true syllable boundary on this corpus.
- * Kept in this file for reference/comparison, NOT called by utterance.js.
+ * Kept in this file for reference/comparison; utterance.js calls it only
+ * when a researcher picks it (CONFIG.segmenter 'peaks').
  *
  * segmentSyllablesGuided() — uses the known target TONE sequence (which a
  * generic forced aligner wouldn't have, but this app does) to drive the
@@ -39,7 +40,7 @@
  * accuracy metric that sank the function above): 67.3% vs. baseline's
  * 54.1% — +13.2pp, and +12.6pp over segmentSyllables()'s own best-tuned
  * result, resolving 99.9% of clips via genuine guided search rather than
- * even-split fallback. This is what utterance.js calls.
+ * even-split fallback. This is what utterance.js calls by default.
  *
  * NOT "solved" — 67.3% is a real improvement, not a finish line. A
  * decomposition (same script, unconstrained-oracle mode: every frame is a
@@ -60,18 +61,20 @@
  */
 import { movingAverage, sampleBlockAt, extractSyllableFeatures } from './features.js';
 import { classify } from './classifier.js';
+import { CONFIG } from './config.js';
 
-const DEFAULT_SMOOTH_WINDOW_SEC = 0.03; // ~30ms — smooths frame jitter without erasing syllable-scale dips
-const DEFAULT_VOICING_TOLERANCE_FRAMES = 2; // a peak counts as "voiced" if any frame within this many steps is
-const DEFAULT_MIN_PROMINENCE_DB = 6; // a candidate must stand out from its flanking dips by at least this
-                              // much; without a floor, a long flat run (silence, a sustained plateau) is a
-                              // string of trivially "local-max" points at ~0 prominence each, which
-                              // could pad the candidate count past targetCount and mask a real
-                              // insufficient-peaks case that should fall back to even-split instead
-                              //
-                              // These are UNTUNED defaults (see the file header) — overridable via the
-                              // 5th `opts` argument so scripts/tune-segmentation.mjs can sweep them
-                              // against real data without editing source.
+// segmentSyllables()'s thresholds, CONFIG.peaks* (config.js):
+//   peaksSmoothSec 0.03 — ~30ms smooths frame jitter without erasing syllable-scale dips
+//   peaksVoicingToleranceFrames 2 — a peak counts as "voiced" if any frame within this many steps is
+//   peaksMinProminenceDb 6 — a candidate must stand out from its flanking dips by at least this
+//     much; without a floor, a long flat run (silence, a sustained plateau) is a
+//     string of trivially "local-max" points at ~0 prominence each, which
+//     could pad the candidate count past targetCount and mask a real
+//     insufficient-peaks case that should fall back to even-split instead
+//
+// These are UNTUNED defaults (see the file header) — overridable via the
+// 5th `opts` argument so scripts/tune-segmentation.mjs can sweep them
+// against real data without editing source.
 
 /**
  * Blind acoustic-prominence segmentation — MEASURED AND FOUND WANTING, kept
@@ -85,8 +88,8 @@ const DEFAULT_MIN_PROMINENCE_DB = 6; // a candidate must stand out from its flan
  * @param {{start:number,end:number}} speechSpan  inclusive frame indices
  *   into pitch's grid (findSpeechSpan's output) — segmentation never
  *   looks outside this span
- * @param {object} [opts] threshold overrides (see the DEFAULT_* constants
- *   above) — smoothWindowSec, voicingToleranceFrames, minProminenceDb
+ * @param {object} [opts] threshold overrides (see CONFIG.peaks* above) —
+ *   smoothWindowSec, voicingToleranceFrames, minProminenceDb
  * @returns {{spans: {start:number,end:number}[], method: 'peaks'|'even-split', candidateProminences: number[]}}
  *   spans.length === targetCount always, in time order, covering
  *   speechSpan with no gaps or overlaps. candidateProminences is a
@@ -95,9 +98,9 @@ const DEFAULT_MIN_PROMINENCE_DB = 6; // a candidate must stand out from its flan
  *   caller measure how close a clip came to segmenting even on failure.
  */
 export function segmentSyllables (intensity, pitch, targetCount, speechSpan, opts = {}) {
-  const smoothWindowSec = opts.smoothWindowSec ?? DEFAULT_SMOOTH_WINDOW_SEC;
-  const voicingToleranceFrames = opts.voicingToleranceFrames ?? DEFAULT_VOICING_TOLERANCE_FRAMES;
-  const minProminenceDb = opts.minProminenceDb ?? DEFAULT_MIN_PROMINENCE_DB;
+  const smoothWindowSec = opts.smoothWindowSec ?? CONFIG.peaksSmoothSec;
+  const voicingToleranceFrames = opts.voicingToleranceFrames ?? CONFIG.peaksVoicingToleranceFrames;
+  const minProminenceDb = opts.minProminenceDb ?? CONFIG.peaksMinProminenceDb;
 
   const { start, end } = speechSpan;
   const n = end - start + 1;
@@ -145,8 +148,6 @@ export function segmentSyllables (intensity, pitch, targetCount, speechSpan, opt
   return { spans, method: 'peaks', candidateProminences };
 }
 
-const DEFAULT_GUIDED_SMOOTH_WINDOW_SEC = 0.03;
-
 /**
  * Known-target-guided alternative to segmentSyllables(). Where that
  * function picks boundaries from acoustics alone (intensity-peak
@@ -178,11 +179,11 @@ const DEFAULT_GUIDED_SMOOTH_WINDOW_SEC = 0.03;
  * @param {SpeakerNormalizer} normalizer  passed through to
  *   extractSyllableFeatures() for every candidate span scored; NOT
  *   mutated (segmentation is a read-only search, never calls .add()).
- * @param {object} [opts] smoothWindowSec override (see DEFAULT_GUIDED_SMOOTH_WINDOW_SEC)
+ * @param {object} [opts] smoothWindowSec override (default CONFIG.guidedSmoothSec)
  * @returns {{spans: {start:number,end:number}[], method: 'guided'|'even-split'}}
  */
 export function segmentSyllablesGuided (prep, targetTones, normalizer, opts = {}) {
-  const smoothWindowSec = opts.smoothWindowSec ?? DEFAULT_GUIDED_SMOOTH_WINDOW_SEC;
+  const smoothWindowSec = opts.smoothWindowSec ?? CONFIG.guidedSmoothSec;
   const targetCount = targetTones.length;
   const { start, end } = prep.rawSpan;
   const n = end - start + 1;
@@ -206,8 +207,8 @@ export function segmentSyllablesGuided (prep, targetTones, normalizer, opts = {}
   // see extractSyllableFeatures' own gates) scores -1: guaranteed below any
   // real classify().targetScore (which stays >=0), so the DP actively
   // avoids carving out a degenerate span whenever a better option exists,
-  // rather than treating "unscoreable" as merely neutral.
-  const GATE_FAIL_SCORE = -1;
+  // rather than treating "unscoreable" as merely neutral. (CONFIG.guidedGateFailScore.)
+  const GATE_FAIL_SCORE = CONFIG.guidedGateFailScore;
   const NEUTRAL_SCORE = 0;
   // Optional realizations per position (sandhi.js's acceptedTones). Where a
   // position genuinely accepts more than one tone, the boundary search must
@@ -400,7 +401,7 @@ function minIndexBetween (xs, i, j) {
 }
 
 /** Even-duration fallback: targetCount contiguous chunks covering [start,end] with no gaps or overlaps. */
-function evenSplit (start, end, targetCount) {
+export function evenSplit (start, end, targetCount) {
   const n = end - start + 1;
   const spans = [];
   for (let j = 0; j < targetCount; j++) {

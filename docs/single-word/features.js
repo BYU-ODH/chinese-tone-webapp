@@ -10,7 +10,12 @@
  * voiced data spanning a reasonable F0 range, we fall back to the median
  * of the current utterance and the classifier ignores register-dependent
  * features (c0, onset, offset).
+ *
+ * Every threshold here is a CONFIG value (config.js), read at call time; the
+ * comments next to each use say why its default is what it is.
  */
+
+import { CONFIG, DEFAULTS } from './config.js';
 
 /* Histogram domain for accumulated log2-F0: 60–700 Hz at half-semitone
  * resolution. Praat's tracker is configured for 75–600 Hz, so everything
@@ -20,14 +25,12 @@ const HIST_HI = Math.log2(700);
 const HIST_BINS = 85;
 const HIST_W = (HIST_HI - HIST_LO) / HIST_BINS;
 
-/* Cap on how many frames a single utterance may contribute. Without a
- * cap, one long recording dominates the reference. */
-const MAX_FRAMES_PER_UTTERANCE = 30;
-
-/* When the accumulated weight exceeds this, halve all bin counts. Bounds
- * the memory of stale data so the reference can track slow register
- * drift (warming up, moving relative to the mic). */
-const DECAY_AT_COUNT = 600;
+/* CONFIG.maxFramesPerUtterance caps how many frames a single utterance may
+ * contribute. Without a cap, one long recording dominates the reference.
+ *
+ * CONFIG.decayAtCount: when the accumulated weight exceeds this, halve all bin
+ * counts. Bounds the memory of stale data so the reference can track slow
+ * register drift (warming up, moving relative to the mic). */
 
 /**
  * Running speaker register estimator.
@@ -45,16 +48,25 @@ export class SpeakerNormalizer {
     this.count = 0;             // total accumulated weight (frames)
     this.utteranceCount = 0;    // utterances that contributed frames
     this.tonesSeen = new Set(); // distinct target tones practiced
-    this.minRangeSemitones = 6; // trust-gate bar; lowered by markCalibrated()
+    this._minRangeOverride = null; // see minRangeSemitones
     this.calibrated = false;    // set by markCalibrated(); read by callers to
                                 // decide whether to run a calibration pass at
                                 // all, so a normalizer handed to a second app
                                 // (or a second widget) isn't re-calibrated.
   }
 
+  /** An independent copy — lets a host re-score an attempt against the
+   * reference as it stood BEFORE that attempt was added to it. */
+  clone () {
+    const c = Object.assign(new SpeakerNormalizer(), this);
+    c.bins = this.bins.slice();
+    c.tonesSeen = new Set(this.tonesSeen);
+    return c;
+  }
+
   /**
    * Add voiced Hz values from one utterance. NaN/<=0 are ignored, the
-   * contribution is subsampled to MAX_FRAMES_PER_UTTERANCE, and the
+   * contribution is subsampled to CONFIG.maxFramesPerUtterance, and the
    * practiced target tone (1..4, optional) feeds the trust gate.
    */
   add (hzValues, targetTone) {
@@ -64,7 +76,7 @@ export class SpeakerNormalizer {
     }
     if (valid.length === 0) return;
 
-    const stride = Math.max(1, Math.ceil(valid.length / MAX_FRAMES_PER_UTTERANCE));
+    const stride = Math.max(1, Math.ceil(valid.length / CONFIG.maxFramesPerUtterance));
     for (let i = 0; i < valid.length; i += stride) {
       const lg = Math.log2(valid[i]);
       let bin = Math.floor((lg - HIST_LO) / HIST_W);
@@ -76,7 +88,7 @@ export class SpeakerNormalizer {
     this.utteranceCount += 1;
     if (targetTone >= 1 && targetTone <= 4) this.tonesSeen.add(targetTone);
 
-    if (this.count > DECAY_AT_COUNT) {
+    if (this.count > CONFIG.decayAtCount) {
       for (let i = 0; i < HIST_BINS; i++) this.bins[i] *= 0.5;
       this.count *= 0.5;
     }
@@ -115,17 +127,24 @@ export class SpeakerNormalizer {
    * the classifier ignores register-dependent cues (c0, onset, offset)
    * and relies on shape only.
    *
-   * Gate: ≥4 utterances AND ≥2 distinct practiced tones AND a robust
-   * spread (P90−P10) over minRangeSemitones (6 ST by default). The
-   * tone-diversity requirement matters because drilling one word — the
+   * Gate (defaults of CONFIG.trustMin*): ≥4 utterances AND ≥2 distinct
+   * practiced tones AND a robust spread (P90−P10) over minRangeSemitones
+   * (6 ST by default). The tone-diversity requirement matters because drilling one word — the
    * normal use pattern — centers the estimate on that tone's own range,
    * which would systematically punish correct productions (e.g., drilled
    * T1 measures c0≈0 against a target of +5).
    */
   isRegisterTrusted () {
-    return this.utteranceCount >= 4
-      && this.tonesSeen.size >= 2
+    return this.utteranceCount >= CONFIG.trustMinUtterances
+      && this.tonesSeen.size >= CONFIG.trustMinTones
       && this.rangeSemitones() > this.minRangeSemitones;
+  }
+
+  /** The trust gate's range bar: CONFIG's, uncalibrated or calibrated,
+   * unless markCalibrated() was given an explicit one. */
+  get minRangeSemitones () {
+    if (this._minRangeOverride != null) return this._minRangeOverride;
+    return this.calibrated ? CONFIG.calibratedMinRangeSt : CONFIG.trustMinRangeSt;
   }
 
   /**
@@ -137,8 +156,8 @@ export class SpeakerNormalizer {
    * validated against real calibration recordings (see
    * DISCUSSION_REMINDERS.md).
    */
-  markCalibrated (minRangeSemitones = 3) {
-    this.minRangeSemitones = minRangeSemitones;
+  markCalibrated (minRangeSemitones = null) {
+    this._minRangeOverride = minRangeSemitones;
     this.calibrated = true;
   }
 
@@ -249,31 +268,29 @@ export function legendreFit (times, values, order = 3, penalty = 0) {
  * unpenalized cubic spends its two bends on that correlated jitter.
  *
  * 0 = unpenalized (the fit the shipped tolerances were measured against).
- * Experimental; setCurvaturePenalty() exists so the evaluation scripts can
- * sweep it over identical audio.
+ * Experimental. Live value is CONFIG.curvaturePenalty; setCurvaturePenalty()
+ * is kept for the evaluation scripts that sweep it over identical audio.
  */
-export const CURVATURE_PENALTY = 0;
-let curvaturePenalty = CURVATURE_PENALTY;
-export function setCurvaturePenalty (x) { curvaturePenalty = x; }
+export const CURVATURE_PENALTY = DEFAULTS.curvaturePenalty;
+export function setCurvaturePenalty (x) { CONFIG.curvaturePenalty = x; }
 
 /* ------------------------------------------------------------------ */
 /*  Top-level feature extraction                                       */
 /* ------------------------------------------------------------------ */
 
-const MIN_VOICED_FRAMES = 8;
-const MIN_VOICED_DURATION_SEC = 0.10;
-const MIN_HNR_FOR_SCORING = 3;       // dB, very lenient — full silence/noise sits below this
-const MAX_BRIDGE_GAP_SEC = 0.10;     // bridge tracker dropouts up to 100 ms
+// Confidence gates: CONFIG.minVoicedFrames (8), minVoicedDurationSec (0.10 s)
+// and minHnrForScoring (3 dB, very lenient — full silence/noise sits below
+// it). CONFIG.maxBridgeGapSec bridges tracker dropouts up to 100 ms.
 
-// Intensity drop that bounds the vowel nucleus. Deliberately generous: on real
-// speech much of the tone's F0 movement lives in the lower-intensity sonorant
-// onset/offset glides, so a tight gate (6 dB) discards tone-bearing frames and
-// hurts classification. 15 dB keeps the glides while still excluding near-silent
-// edges and inter-syllable dips. (Tuned on old/backend/sounds — see test_realaudio.mjs.)
-const VOWEL_CORE_DROP_DB = 15;
-const VOWEL_CORE_HNR_DROP = 8;     // dB below the loud-frame median HNR marking a consonant edge
-const VOWEL_CORE_ERODE_CAP = 0.4;  // max fraction of the span HNR erosion may trim
-const MIN_CORE_FRAMES = 6;         // floor so the order-3 Legendre fit stays well-posed
+// CONFIG.vowelCoreDropDb: the intensity drop that bounds the vowel nucleus.
+// Deliberately generous: on real speech much of the tone's F0 movement lives
+// in the lower-intensity sonorant onset/offset glides, so a tight gate (6 dB)
+// discards tone-bearing frames and hurts classification. 15 dB keeps the
+// glides while still excluding near-silent edges and inter-syllable dips.
+// (Tuned on old/backend/sounds — see test_realaudio.mjs.)
+// Also CONFIG.vowelCoreHnrDrop (8 dB below the loud-frame median HNR marks a
+// consonant edge), vowelCoreErodeCap (0.4, the most of the span HNR erosion
+// may trim) and minCoreFrames (6, a floor so the Legendre fit stays well-posed).
 
 // Endpointing: clip leading/trailing NON-SPEECH (silence, breath, lip clicks,
 // pitched background noise) from the voiced span before anything downstream —
@@ -282,10 +299,10 @@ const MIN_CORE_FRAMES = 6;         // floor so the order-3 Legendre fit stays we
 // noise, so the raw firstV..lastV span overreaches; this trims it back to the
 // speech. Anchored on the vowel's intensity peak (definitely speech) so a loud
 // leading/trailing blip separated by an intensity dip is dropped for free.
-const SPEECH_SPAN_DROP_DB = 25;   // frames >25 dB below the vowel peak are edge silence/noise
-const SPEECH_EDGE_HNR_FLOOR = 8;  // dB; a finite HNR below this is aperiodic-ish...
-const SPEECH_EDGE_QUIET_DB = 15;  // ...but only clipped if ALSO this far below the peak (spares
-                                  // voiced consonants: low HNR yet loud). NaN HNR clips regardless.
+//   CONFIG.speechSpanDropDb 25: frames >25 dB below the vowel peak are edge silence/noise
+//   CONFIG.speechEdgeHnrFloor 8: dB; a finite HNR below this is aperiodic-ish...
+//   CONFIG.speechEdgeQuietDb 15: ...but only clipped if ALSO this far below the peak (spares
+//                                voiced consonants: low HNR yet loud). NaN HNR clips regardless.
 
 /**
  * Whole-utterance prep shared by every syllable in a recording: locate the
@@ -335,9 +352,9 @@ export function prepUtterance (analysis) {
     // monosyllable wrapper below, which only ever reads within speechSpan).
     // Praat's tracker routinely drops 1–4 frames in creaky T3 dips and at
     // register transitions; without bridging the contour shatters and the
-    // fit misses the dip entirely. Gaps longer than MAX_BRIDGE_GAP_SEC are
+    // fit misses the dip entirely. Gaps longer than CONFIG.maxBridgeGapSec are
     // preserved (likely real silence).
-    const maxBridgeFrames = Math.max(1, Math.round(MAX_BRIDGE_GAP_SEC / dx));
+    const maxBridgeFrames = Math.max(1, Math.round(CONFIG.maxBridgeGapSec / dx));
     hz = bridgeShortNaNRuns(rawHz, rawSpan.start, rawSpan.end, maxBridgeFrames);
   }
 
@@ -373,7 +390,7 @@ export function extractSyllableFeatures (prep, span, normalizer) {
   }
 
   // Confidence gate: too little voiced signal, refuse to score.
-  if (voicedCount < MIN_VOICED_FRAMES) {
+  if (voicedCount < CONFIG.minVoicedFrames) {
     return {
       voiced: false,
       reason: voicedCount === 0 ? 'no-voice' : 'too-short-voiced',
@@ -382,7 +399,7 @@ export function extractSyllableFeatures (prep, span, normalizer) {
       hnrMean
     };
   }
-  if (hnrMean !== -99 && hnrMean < MIN_HNR_FOR_SCORING) {
+  if (hnrMean !== -99 && hnrMean < CONFIG.minHnrForScoring) {
     return {
       voiced: false,
       reason: 'low-hnr',
@@ -412,7 +429,7 @@ export function extractSyllableFeatures (prep, span, normalizer) {
     }
   }
   const voicedDur = voicedTimes[voicedTimes.length - 1] - voicedTimes[0];
-  if (voicedDur < MIN_VOICED_DURATION_SEC) {
+  if (voicedDur < CONFIG.minVoicedDurationSec) {
     return {
       voiced: false,
       reason: 'too-short-voiced',
@@ -440,25 +457,33 @@ export function extractSyllableFeatures (prep, span, normalizer) {
   // nucleus only; medianHz still comes from the full span (above).
   const coreSemitones = normalizer.semitonesRe(coreHz, medianHz);
 
-  // Smooth lightly with a 3-point moving average to reduce per-frame jitter
-  // before fitting. Median-of-3 would be more robust but harder to vectorize;
-  // mean-of-3 is fine for the polynomial projection.
-  const smoothed = movingAverage(coreSemitones, 3);
+  // Smooth lightly with a 3-point (CONFIG.preFitSmoothFrames) moving average
+  // to reduce per-frame jitter before fitting. Median-of-3 would be more
+  // robust but harder to vectorize; mean-of-3 is fine for the polynomial
+  // projection.
+  const smoothed = movingAverage(coreSemitones, CONFIG.preFitSmoothFrames);
 
-  // Fit Legendre polynomials over the vowel nucleus.
-  const coefs = legendreFit(coreTimes, smoothed, 3, curvaturePenalty);
+  // Fit Legendre polynomials over the vowel nucleus. A quadratic fit is padded
+  // with c3 = 0 so every consumer keeps its four-coefficient contract.
+  const order = CONFIG.fitOrder === 'quadratic' ? 2 : 3;
+  const coefs = legendreFit(coreTimes, smoothed, order, CONFIG.curvaturePenalty);
+  while (coefs.length < 4) coefs.push(0);
 
   // Safety valve: a trusted reference can still be wrong for this
   // utterance (octave-tracking error, or the reference itself is off).
-  // No tone lives more than an octave from mid-register, so when |c0|
-  // is implausible, score this utterance shape-only rather than punish it.
-  let registerTrusted = normalizer.isRegisterTrusted();
-  if (registerTrusted && Math.abs(coefs[0]) > 12) registerTrusted = false;
+  // No tone lives more than an octave (CONFIG.registerOutlierSt) from
+  // mid-register, so when |c0| is implausible, score this utterance
+  // shape-only rather than punish it. CONFIG.registerRegime 'shapeOnly' does
+  // the same for every utterance.
+  let registerTrusted = CONFIG.registerRegime !== 'shapeOnly' && normalizer.isRegisterTrusted();
+  if (registerTrusted && Math.abs(coefs[0]) > CONFIG.registerOutlierSt) registerTrusted = false;
 
-  // Onset / offset: first / last 15% of the vowel nucleus (smoothed is the core
-  // subset), so onset reflects where the vowel begins, not a prevocalic nasal.
-  const onsetSlice = sliceFraction(smoothed, 0, 0.15);
-  const offsetSlice = sliceFraction(smoothed, 0.85, 1);
+  // Onset / offset: first / last 15% (CONFIG.onsetOffsetFraction) of the vowel
+  // nucleus (smoothed is the core subset), so onset reflects where the vowel
+  // begins, not a prevocalic nasal.
+  const edge = CONFIG.onsetOffsetFraction;
+  const onsetSlice = sliceFraction(smoothed, 0, edge);
+  const offsetSlice = sliceFraction(smoothed, 1 - edge, 1);
   const onset = mean(onsetSlice);
   const offset = mean(offsetSlice);
 
@@ -505,6 +530,10 @@ export function extractSyllableFeatures (prep, span, normalizer) {
     duration,
     medianHz,
     coefs,                    // [c0, c1, c2, c3]
+    // What the fit was taken over: semitones and times across the vowel core.
+    // tone-match.js scores this directly when CONFIG.scoredContour is 'raw'.
+    coreTimes,
+    coreValues: smoothed,
     onset,
     offset,
     hnrMean,
@@ -544,14 +573,14 @@ function filterReferenceFrames (hz, db) {
   const N = hz.length;
   if (N === 0) return [];
 
-  const edge = Math.floor(N * 0.15);
+  const edge = Math.floor(N * CONFIG.refFrameEdgeFraction);
   const coreHz = hz.slice(edge, N - edge);
   const coreDb = db.slice(edge, N - edge);
   if (coreHz.length === 0) return [];
 
   let peakDb = -Infinity;
   for (const v of coreDb) if (Number.isFinite(v) && v > peakDb) peakDb = v;
-  const dbCutoff = Number.isFinite(peakDb) ? peakDb - 10 : -Infinity;
+  const dbCutoff = Number.isFinite(peakDb) ? peakDb - CONFIG.refFrameDbWindow : -Infinity;
 
   const loud = [];
   for (let i = 0; i < coreHz.length; i++) {
@@ -565,7 +594,7 @@ function filterReferenceFrames (hz, db) {
   const medLog = Math.log2(sorted[sorted.length >> 1]);
   const out = [];
   for (const f of loud) {
-    if (Math.abs(12 * (Math.log2(f) - medLog)) <= 9) out.push(f);
+    if (Math.abs(12 * (Math.log2(f) - medLog)) <= CONFIG.refFrameOutlierSt) out.push(f);
   }
   return out;
 }
@@ -600,7 +629,7 @@ export function sampleBlockAt (blk, t) {
  * isolate the nucleus — so it keeps the tone-bearing sonorant glides:
  *
  *   1. Intensity span. Grow a contiguous run out from the peak while intensity
- *      stays within SPEECH_SPAN_DROP_DB (25 dB, generous) of it. This drops
+ *      stays within CONFIG.speechSpanDropDb (25 dB, generous) of it. This drops
  *      near-silent edges and any leading/trailing blip separated from the vowel
  *      by an intensity dip (a lip click, a stray noise burst).
  *
@@ -619,7 +648,7 @@ export function sampleBlockAt (blk, t) {
  */
 export function findSpeechSpan (intensity, harmonicity, t0, dx, firstV, lastV) {
   const n = lastV - firstV + 1;
-  if (n <= MIN_VOICED_FRAMES) return { start: firstV, end: lastV };
+  if (n <= CONFIG.minVoicedFrames) return { start: firstV, end: lastV };
 
   const db = new Array(n);
   const hnr = new Array(n);
@@ -636,7 +665,7 @@ export function findSpeechSpan (intensity, harmonicity, t0, dx, firstV, lastV) {
   if (!Number.isFinite(peakDb)) return { start: firstV, end: lastV };
 
   // Stage 1: contiguous loud run around the peak.
-  const cutoff = peakDb - SPEECH_SPAN_DROP_DB;
+  const cutoff = peakDb - CONFIG.speechSpanDropDb;
   const loud = (k) => !Number.isFinite(db[k]) || db[k] >= cutoff;
   let s = peakOff;
   let e = peakOff + 1;             // exclusive
@@ -647,11 +676,12 @@ export function findSpeechSpan (intensity, harmonicity, t0, dx, firstV, lastV) {
   // (no measurable harmonics) always erodes; finite-but-low HNR erodes only if
   // also quiet, so a loud voiced consonant onset/coda survives.
   if (anyHnr) {
-    const quietCutoff = peakDb - SPEECH_EDGE_QUIET_DB;
+    const quietCutoff = peakDb - CONFIG.speechEdgeQuietDb;
     const aperiodic = (k) => !Number.isFinite(hnr[k])
-      || (hnr[k] < SPEECH_EDGE_HNR_FLOOR && Number.isFinite(db[k]) && db[k] < quietCutoff);
-    while (e - s > MIN_VOICED_FRAMES && aperiodic(s)) s++;
-    while (e - s > MIN_VOICED_FRAMES && aperiodic(e - 1)) e--;
+      || (hnr[k] < CONFIG.speechEdgeHnrFloor && Number.isFinite(db[k]) && db[k] < quietCutoff);
+    const minFrames = CONFIG.minVoicedFrames;
+    while (e - s > minFrames && aperiodic(s)) s++;
+    while (e - s > minFrames && aperiodic(e - 1)) e--;
   }
 
   return { start: firstV + s, end: firstV + e - 1 };
@@ -665,7 +695,7 @@ export function findSpeechSpan (intensity, harmonicity, t0, dx, firstV, lastV) {
  *
  *   1. Intensity span. The vowel is the syllable's loudness peak; we grow a
  *      contiguous span out from that peak while intensity stays within
- *      VOWEL_CORE_DROP_DB of it. The drop is generous (15 dB) on purpose: a
+ *      CONFIG.vowelCoreDropDb of it. The drop is generous (15 dB) on purpose: a
  *      tight gate also discards the lower-intensity sonorant glides where much
  *      of the tone's F0 movement lives, which badly hurts classification on
  *      real speech. 15 dB keeps the glides while excluding near-silent edges.
@@ -675,7 +705,7 @@ export function findSpeechSpan (intensity, harmonicity, t0, dx, firstV, lastV) {
  *      We erode contiguous low-HNR runs inward from each END only — never from
  *      the interior — referenced to the MEDIAN HNR of the loud frames (a single
  *      ~99 dB clamp spike must not move the reference) and capped at
- *      VOWEL_CORE_ERODE_CAP of the span so noisy HNR can never eat the vowel.
+ *      CONFIG.vowelCoreErodeCap of the span so noisy HNR can never eat the vowel.
  *      Eroding only the ends is what makes this safe: interior HNR dips (common
  *      in real speech) are ignored.
  *
@@ -684,7 +714,8 @@ export function findSpeechSpan (intensity, harmonicity, t0, dx, firstV, lastV) {
  */
 function findVowelCore (voicedDb, voicedHnr) {
   const N = voicedDb.length;
-  if (N <= MIN_CORE_FRAMES) return { start: 0, end: N };
+  const minCore = CONFIG.minCoreFrames;
+  if (N <= minCore) return { start: 0, end: N };
 
   // Peak intensity = the vowel center.
   let peakDb = -Infinity;
@@ -695,7 +726,7 @@ function findVowelCore (voicedDb, voicedHnr) {
       peakIdx = i;
     }
   }
-  const dbCutoff = peakDb - VOWEL_CORE_DROP_DB;
+  const dbCutoff = peakDb - CONFIG.vowelCoreDropDb;
   // Non-finite intensity counts as loud, so an interpolation gap never truncates
   // the contiguous span.
   const isLoud = (i) => !Number.isFinite(voicedDb[i]) || voicedDb[i] >= dbCutoff;
@@ -713,19 +744,19 @@ function findVowelCore (voicedDb, voicedHnr) {
   }
   loudHnr.sort((a, b) => a - b);
   const medianHnr = loudHnr.length ? loudHnr[loudHnr.length >> 1] : NaN;
-  const hnrCutoff = Number.isFinite(medianHnr) ? medianHnr - VOWEL_CORE_HNR_DROP : -Infinity;
+  const hnrCutoff = Number.isFinite(medianHnr) ? medianHnr - CONFIG.vowelCoreHnrDrop : -Infinity;
   const hnrLow = (i) => Number.isFinite(voicedHnr[i]) && voicedHnr[i] < hnrCutoff;
 
-  const maxErode = Math.floor((end - start) * VOWEL_CORE_ERODE_CAP);
+  const maxErode = Math.floor((end - start) * CONFIG.vowelCoreErodeCap);
   let eroded = 0;
-  while (end - start > MIN_CORE_FRAMES && eroded < maxErode && hnrLow(start)) { start++; eroded++; }
-  while (end - start > MIN_CORE_FRAMES && eroded < maxErode && hnrLow(end - 1)) { end--; eroded++; }
+  while (end - start > minCore && eroded < maxErode && hnrLow(start)) { start++; eroded++; }
+  while (end - start > minCore && eroded < maxErode && hnrLow(end - 1)) { end--; eroded++; }
 
   // Floor the core size so the order-3 fit stays well-posed, widening
-  // symmetrically around the peak until we reach MIN_CORE_FRAMES or the bounds.
-  while (end - start < MIN_CORE_FRAMES && (start > 0 || end < N)) {
+  // symmetrically around the peak until we reach CONFIG.minCoreFrames or the bounds.
+  while (end - start < minCore && (start > 0 || end < N)) {
     if (start > 0) start--;
-    if (end - start < MIN_CORE_FRAMES && end < N) end++;
+    if (end - start < minCore && end < N) end++;
   }
 
   return { start, end };

@@ -108,7 +108,9 @@ async function ensureRecorders () {
   if (state.recorders.off && state.recorders.on) return state.recorders;
   try {
     const [off, on] = await Promise.all([
-      createRecorder(), // defaults: all constraints false, matching today's production app.js
+      // Explicit, not createRecorder()'s defaults: those follow CONFIG.micDsp,
+      // and this condition must stay "off" whatever the Options dialog says.
+      createRecorder({ echoCancellation: false, noiseSuppression: false, autoGainControl: false }),
       createRecorder({ echoCancellation: true, noiseSuppression: true, autoGainControl: true })
     ]);
     state.recorders.off = off;
