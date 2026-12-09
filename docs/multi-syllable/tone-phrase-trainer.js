@@ -27,6 +27,10 @@
  *   hide-nav        hide the built-in prev/next buttons
  *   hide-playback   hide both playback controls — each is a play button
  *                   plus a download icon, and the attribute hides the pair
+ *   hide-attestation  don't show how well each syllable is attested in the
+ *                   training data (a hover tooltip on the chip, plus a faint
+ *                   dotted underline when fewer than all native speakers
+ *                   recorded it). Shown by default
  *   defer           do NOT load the analysis engine on connect; the host
  *                   calls load() when it wants the (~30MB WASM) download
  *   skip-calibration  do not run the calibration pass on load (the host
@@ -132,7 +136,7 @@ import {
 } from '../single-word/utterance.js';
 import { renderUtterance, DEFAULT_PALETTE } from '../single-word/viz.js';
 import { buildCorrectedPitchPoints, allScoredGood } from '../single-word/pitch-correct.js';
-import { loadTargets } from '../single-word/targets.js';
+import { loadTargets, attestation } from '../single-word/targets.js';
 import { buildReferences } from '../single-word/tone-match.js';
 import { PHRASES, spokenPinyin, isSandhi, acceptedFor, isOptional } from './phrases.js';
 import {
@@ -225,7 +229,7 @@ const TEMPLATE = `
 
 export class TonePhraseTrainer extends HTMLElement {
   static get observedAttributes () {
-    return ['phrase-index', 'hide-nav', 'hide-playback'];
+    return ['phrase-index', 'hide-nav', 'hide-playback', 'hide-attestation'];
   }
 
   constructor () {
@@ -282,6 +286,8 @@ export class TonePhraseTrainer extends HTMLElement {
       this._applyChrome();
     } else if (name === 'hide-playback') {
       this._applyChrome();
+    } else if (name === 'hide-attestation') {
+      this._applyAttestation();
     }
   }
 
@@ -779,6 +785,22 @@ export class TonePhraseTrainer extends HTMLElement {
       renderUtterance(block.lastElementChild, entries.slice(start, start + n), palette);
       start += n;
     });
+    this._applyAttestation();
+  }
+
+  /*
+   * Chips always carry their attestation in data-attestation; this turns it
+   * into a tooltip (or strips it) per hide-attestation. Done on the live DOM
+   * rather than at chip-build time so toggling the attribute mid-attempt
+   * doesn't need a re-render, which would wipe the verdicts on screen. The
+   * dotted underline is pure CSS keyed on the same attribute (styles.js).
+   */
+  _applyAttestation () {
+    const show = !this.hasAttribute('hide-attestation');
+    for (const el of this._els.words.querySelectorAll('[data-attestation]')) {
+      if (show) el.title = el.dataset.attestation;
+      else el.removeAttribute('title');
+    }
   }
 
   /** Band colours, from the host's --tt-band / --tt-guide (see styles.js). */
@@ -898,8 +920,13 @@ export class TonePhraseTrainer extends HTMLElement {
       ? labelFor(verdict)
       : (neutral ? VERDICT_LABEL.neutral : '');
 
-    let html = `<div class="chip ${cls}">`;
-    html += `<span class="pinyin${neutral ? ' neutral' : ''}">${escapeHtml(spokenPinyin(phrase, i))}</span>`;
+    // Attestation of what the learner is asked to SAY (surface tone, so a
+    // sandhi ní is looked up as ni2), since that's the shape the band shows.
+    const att = attestation(syl.base, surfaceTone);
+    let html = att
+      ? `<div class="chip ${cls}" data-attestation="${escapeHtml(att.text)}">`
+      : `<div class="chip ${cls}">`;
+    html += `<span class="pinyin${neutral ? ' neutral' : ''}${att && att.weak ? ' thin' : ''}">${escapeHtml(spokenPinyin(phrase, i))}</span>`;
     // Citation form only when sandhi actually moved it — otherwise it is
     // noise on the screen.
     if (isSandhi(phrase, i)) {

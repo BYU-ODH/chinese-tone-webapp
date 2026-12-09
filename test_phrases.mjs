@@ -35,7 +35,7 @@ import { PHRASES, citationTones, spokenPinyin, isSandhi, acceptedFor, isOptional
 import { aggregate, buildAttemptDetail } from './docs/multi-syllable/result.js';
 import { resolveSandhi } from './docs/single-word/sandhi.js';
 import { classify } from './docs/single-word/classifier.js';
-import { bandAcceptedAs } from './docs/single-word/targets.js';
+import { bandAcceptedAs, attestation } from './docs/single-word/targets.js';
 import { SpeakerNormalizer } from './docs/single-word/features.js';
 import {
   extractUtteranceFeatures, classifyUtterance, commitUtteranceToNormalizer
@@ -384,6 +384,42 @@ console.log('\n--- 9. A real two-syllable phrase scores end to end ---');
     `clean synthetic T1+T2 is not marked wrong (got ${verdicts.map(v => v.verdict).join(', ')})`);
   const agg = aggregate(phrase, verdicts);
   check(agg.scored === 2 && agg.neutral === 0, 'both syllables count toward the score');
+}
+
+console.log('\n--- 10. Training-data attestation (issue #4) ---');
+{
+  const data = JSON.parse(readFileSync(new URL('./docs/single-word/targets.json', import.meta.url)));
+  const full = attestation('hao', 3, data);
+  check(full && !full.weak && /all 6 native speakers/.test(full.text), `fully attested: "${full && full.text}"`);
+  const fake = { speakers: ['a', 'b', 'c', 'd', 'e', 'f'], syllables: { ca: { 4: { n: 4 } } } };
+  const part = attestation('ca', 4, fake);
+  check(part.weak && part.text.includes('only 4 of 6'), `partly attested: "${part.text}"`);
+  const none = attestation('ca', 1, fake);
+  check(none.weak && none.n === 0, `unattested: "${none.text}"`);
+  check(attestation('ma', 0, data) === null, 'neutral tone says nothing (no target to attest)');
+  check(attestation('ma', 1, {}) === null, 'targets.json not loaded says nothing, rather than "unattested"');
+
+  // Looked up by SURFACE tone with the stored `base`: a base carrying a tone
+  // mark or capital would silently read as "no native recordings", so check
+  // the keys are corpus-shaped, and report the spread for the record.
+  let total = 0, weak = 0;
+  const badBase = [];
+  const missing = [];
+  for (const { phrases } of LISTS) {
+    for (const p of phrases) {
+      p.syllables.forEach((syl, i) => {
+        const a = attestation(syl.base, p.surfaceTones[i], data);
+        if (!/^[a-zü]+$/.test(syl.base)) badBase.push(syl.base);
+        if (!a) return;
+        total++;
+        if (a.weak) weak++;
+        if (a.n === 0) missing.push(`${syl.base}${p.surfaceTones[i]}`);
+      });
+    }
+  }
+  check(badBase.length === 0,
+    `${total} curriculum lookups, ${weak} thinly attested, ${new Set(missing).size} unattested pairs` +
+    (badBase.length ? `; malformed bases: ${[...new Set(badBase)].join(', ')}` : ''));
 }
 
 /* ------------------------------------------------------------------ */
