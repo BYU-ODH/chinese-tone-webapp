@@ -62,10 +62,12 @@ LESSON_1_WORDS = [
     ("mei-guo", "美国", "USA", [("měi", "mei", 3), ("guó", "guo", 2)]),
 ]
 
+# Dearer food feeds longer and costs less per day (2.0, 1.7, 1.5 coins/day), so
+# saving up is always worth it.
 SHOP = [
-    ("river-fish", "River Fish", 12, 5, "Keeps your tiger fed for 5 days"),
-    ("salmon", "Salmon", 10, 10, "Keeps your tiger fed for 10 days"),
-    ("tuna", "Tuna", 20, 7, "Keeps your tiger fed for 7 days"),
+    ("river-fish", "River Fish", 10, 5, "Keeps your tiger fed for 5 days"),
+    ("salmon", "Salmon", 12, 7, "Keeps your tiger fed for 7 days"),
+    ("tuna", "Tuna", 15, 10, "Keeps your tiger fed for 10 days"),
 ]
 
 
