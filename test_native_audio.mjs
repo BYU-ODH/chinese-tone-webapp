@@ -41,6 +41,11 @@ check(`every listed clip exists (${Object.keys(clips).length} texts)`, missing.s
 
 const texts = JSON.parse(execFileSync('node', [join(import.meta.dirname, 'scripts/tts/native-audio-items.mjs')], { encoding: 'utf8' }));
 const unvoiced = texts.filter(t => !clips[t.hanzi]).map(t => t.hanzi);
+const flagsPath = join(DIR, 'flags.json');
+if (existsSync(flagsPath)) {
+  const stale = Object.entries(JSON.parse(readFileSync(flagsPath, 'utf8'))).filter(([h, f]) => clips[h] !== f.key).length;
+  if (stale) console.log(`  WARN: ${stale} scorer flags are for clips that have changed (run scripts/flag-native-audio.mjs)`);
+}
 if (unvoiced.length) {
   console.log(`  WARN: ${unvoiced.length} shipped texts have no clip (run scripts/tts/build_native_audio.py): ${unvoiced.slice(0, 10).join(' ')}`);
 }

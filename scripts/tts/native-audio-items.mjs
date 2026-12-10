@@ -3,7 +3,8 @@
  * native-audio-items.mjs — print, as JSON, every text the shipped apps can
  * show, for build_native_audio.py to voice:
  *
- *   [{ "hanzi": "你好", "token": "ni3hao3" }, ...]
+ *   [{ "hanzi": "你好", "token": "ni3hao3", "pinyin": ["ní", "hǎo"],
+ *      "surfaceTones": [2, 3], "acceptedTones": [[2], [3]] }, ...]
  *
  * Read through Node, as import_phrases.py does, because the phrase modules
  * are the source of truth and a second parser would be a second thing that
@@ -14,7 +15,9 @@
  * Deduplicated on the exact hanzi string, because that is what the voice
  * reads and what the apps look clips up by. `token` is only there to make
  * file names readable: base syllables with citation tone digits, neutral
- * undigited (妈妈 → ma1ma).
+ * undigited (妈妈 → ma1ma). `pinyin` and the tones are what a learner is
+ * told to say (after sandhi), for flag-native-audio.mjs to score the clip
+ * against.
  */
 
 import { join } from 'node:path';
@@ -28,13 +31,21 @@ const { CURRICULA } = await load('multi-syllable/curricula/index.js');
 const { WORDS } = await load('single-word/words.js');
 
 const items = new Map();
-const add = (hanzi, token) => { if (!items.has(hanzi)) items.set(hanzi, { hanzi, token }); };
-const phraseToken = p => p.syllables.map(s => s.base + (s.tone || '')).join('');
+const add = item => { if (!items.has(item.hanzi)) items.set(item.hanzi, item); };
+const fromPhrase = p => ({
+  hanzi: p.hanzi,
+  token: p.syllables.map(s => s.base + (s.tone || '')).join(''),
+  pinyin: p.syllables.map(s => s.surfacePinyin || s.pinyin),
+  surfaceTones: p.surfaceTones,
+  acceptedTones: p.acceptedTones || p.surfaceTones.map(t => [t])
+});
 
-for (const p of PHRASES) add(p.hanzi, phraseToken(p));
+for (const p of PHRASES) add(fromPhrase(p));
 for (const c of CURRICULA) {
-  for (const p of (await load(join('multi-syllable/curricula', c.file))).PHRASES) add(p.hanzi, phraseToken(p));
+  for (const p of (await load(join('multi-syllable/curricula', c.file))).PHRASES) add(fromPhrase(p));
 }
-for (const w of WORDS) add(w.hanzi, w.syllable + w.tone);
+for (const w of WORDS) {
+  add({ hanzi: w.hanzi, token: w.syllable + w.tone, pinyin: [w.pinyin], surfaceTones: [w.tone], acceptedTones: [[w.tone]] });
+}
 
 process.stdout.write(JSON.stringify([...items.values()]));

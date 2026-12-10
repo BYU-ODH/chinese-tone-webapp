@@ -1,0 +1,3004 @@
+{
+ "爸爸四十五岁，妈妈四十岁。": {
+  "key": "ba4basi4shi2wu3sui4ma1masi4shi2sui4-d4bf68",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 3,
+      "heard": 4
+     },
+     {
+      "i": 4,
+      "heard": 2
+     },
+     {
+      "i": 5,
+      "heard": null
+     },
+     {
+      "i": 6,
+      "heard": null
+     },
+     {
+      "i": 8,
+      "heard": 2
+     },
+     {
+      "i": 9,
+      "heard": 4
+     },
+     {
+      "i": 10,
+      "heard": 2
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 3,
+      "heard": 4
+     },
+     {
+      "i": 5,
+      "heard": null
+     },
+     {
+      "i": 6,
+      "heard": null
+     },
+     {
+      "i": 10,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "北京的天气不错嘛！": {
+  "key": "bei3jing1detian1qi4bu4cuo4ma-d7588b",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 2
+     },
+     {
+      "i": 4,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "不对": {
+  "key": "bu4dui4-40fe03",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "不好": {
+  "key": "bu4hao3-46e6fb",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "不是，我爸爸是英国人，妈妈是中国人。": {
+  "key": "bu4shi4wo3ba4bashi4ying1guo2ren2ma1mashi-987c6c",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     },
+     {
+      "i": 5,
+      "heard": 1
+     },
+     {
+      "i": 6,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "不，她不是学生，她是老师。": {
+  "key": "bu4ta1bu4shi4xue2sheng1ta1shi4lao3shi1-d011fd",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": null
+     },
+     {
+      "i": 2,
+      "heard": null
+     },
+     {
+      "i": 3,
+      "heard": 1
+     },
+     {
+      "i": 4,
+      "heard": 4
+     },
+     {
+      "i": 5,
+      "heard": 2
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "不，她是我的妹妹。": {
+  "key": "bu4ta1shi4wo3demei4mei-ff42eb",
+  "voices": {
+   "SSB1365": {
+    "kind": "unscored",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": null
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "不一定": {
+  "key": "bu4yi1ding4-2037ae",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "不用": {
+  "key": "bu4yong4-78ac1a",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "不知道": {
+  "key": "bu4zhi1dao4-bfe711",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     },
+     {
+      "i": 1,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "差不多": {
+  "key": "cha4bu4duo1-27a2e7",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "炒菜": {
+  "key": "chao3cai4-8fc465",
+  "voices": {
+   "SSB0011": {
+    "kind": "unscored",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": null
+     },
+     {
+      "i": 1,
+      "heard": null
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "车站": {
+  "key": "che1zhan4-977097",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "大家": {
+  "key": "da4jia1-4cad53",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "大卫，好久不见！": {
+  "key": "da4wei4hao3jiu3bu4jian4-744a2c",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": 1
+     },
+     {
+      "i": 3,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "大卫，你是哪国人？": {
+  "key": "da4wei4ni3shi4na3guo2ren2-f17d4d",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 4,
+      "heard": 2
+     },
+     {
+      "i": 5,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "动物园": {
+  "key": "dong4wu4yuan2-25a46f",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "对，不冷也不热，挺舒服。": {
+  "key": "dui4bu4leng3ye3bu4re4ting3shu1fu2-48f6ad",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 8,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "多读几遍": {
+  "key": "duo1du2ji3bian4-971c60",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 4
+     },
+     {
+      "i": 3,
+      "heard": 2
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "多少": {
+  "key": "duo1shao3-6c999d",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "公共汽车": {
+  "key": "gong1gong4qi4che1-8ebf90",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": 1
+     },
+     {
+      "i": 3,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "狗": {
+  "key": "gou3-2fcbe7",
+  "voices": {
+   "SSB0011": {
+    "kind": "unscored",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": null
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "关门": {
+  "key": "guan1men2-0369de",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "回来": {
+  "key": "hui2lai2-7e7007",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "会说": {
+  "key": "hui4shuo1-f0f59c",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "今天是你的生日。生日快乐。": {
+  "key": "jin1tian1shi4ni3desheng1ri4sheng1ri4kuai-c6c95c",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": 1
+     },
+     {
+      "i": 10,
+      "heard": 3
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "unscored",
+    "syllables": [
+     {
+      "i": 5,
+      "heard": null
+     },
+     {
+      "i": 6,
+      "heard": null
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "今天星期二，你有什么课？": {
+  "key": "jin1tian1xing1qi1er4ni3you3shen2meke4-14c755",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": 4
+     },
+     {
+      "i": 4,
+      "heard": null
+     },
+     {
+      "i": 5,
+      "heard": null
+     },
+     {
+      "i": 6,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "unscored",
+    "syllables": [
+     {
+      "i": 4,
+      "heard": null
+     },
+     {
+      "i": 5,
+      "heard": null
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "九日": {
+  "key": "jiu3ri4-8f97fb",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 2
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "就是今天！祝你生日快乐！": {
+  "key": "jiu4shi4jin1tian1zhu4ni3sheng1ri4kuai4le-8c004d",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 7,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "考试": {
+  "key": "kao3shi4-e53aad",
+  "voices": {
+   "SSB0011": {
+    "kind": "unscored",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": null
+     },
+     {
+      "i": 1,
+      "heard": null
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "累不累": {
+  "key": "lei4bu4lei4-6e4e65",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     },
+     {
+      "i": 1,
+      "heard": 4
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "累了": {
+  "key": "lei4le-881c87",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "李华，你好啊！": {
+  "key": "li3hua2ni3hao3a-d4df96",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "李明，下课以后你有事儿吗？": {
+  "key": "li3ming2xia4ke4yi3hou4ni3you3shi4ma-206928",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": null
+     },
+     {
+      "i": 3,
+      "heard": null
+     },
+     {
+      "i": 4,
+      "heard": 4
+     },
+     {
+      "i": 6,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "没有问题": {
+  "key": "mei2you3wen4ti2-e26369",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "那你现在住在哪里？": {
+  "key": "na4ni3xian4zai4zhu4zai4na3li3-84e374",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": 1
+     },
+     {
+      "i": 3,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "你爸爸妈妈是做什么工作的？": {
+  "key": "ni3ba4bama1mashi4zuo4shen2megong1zuo4de-4705e3",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 7,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "你的生日是几月几号？": {
+  "key": "ni3desheng1ri4shi4ji3yue4ji3hao4-b1ff6f",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 5,
+      "heard": 2
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "你好！好久不见。你怎么样？": {
+  "key": "ni3hao3hao3jiu3bu4jian4ni3zen3meyang4-45f6d0",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 4
+     },
+     {
+      "i": 1,
+      "heard": null
+     },
+     {
+      "i": 5,
+      "heard": null
+     },
+     {
+      "i": 6,
+      "heard": null
+     },
+     {
+      "i": 7,
+      "heard": null
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "你好，凯文，很高兴认识你。": {
+  "key": "ni3hao3kai3wen2hen3gao1xing4ren4shi2ni3-bf21e4",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     },
+     {
+      "i": 6,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 8,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "你会写汉字吗？": {
+  "key": "ni3hui4xie3han4zi4ma-8acebe",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     },
+     {
+      "i": 3,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "你家有几个人？": {
+  "key": "ni3jia1you3ji3ge4ren2-70a1db",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 3,
+      "heard": 1
+     },
+     {
+      "i": 5,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "你叫什么名字？": {
+  "key": "ni3jiao4shen2meming2zi-be97f8",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "你每天午饭吃什么？": {
+  "key": "ni3mei3tian1wu3fan4chi1shen2me-baa121",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     },
+     {
+      "i": 1,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "你每天喜欢做什么？": {
+  "key": "ni3mei3tian1xi3huan1zuo4shen2me-3af71c",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 6,
+      "heard": 3
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 6,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "你认识不认识我的朋友张文？": {
+  "key": "ni3ren4shibu4ren4shiwo3depeng2you3zhang1-d49d1b",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 3,
+      "heard": 1
+     },
+     {
+      "i": 8,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "你是从中国来的吗？": {
+  "key": "ni3shi4cong2zhong1guo2lai2dema-839fe6",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 4,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "你午饭常常吃中餐吗？": {
+  "key": "ni3wu3fan4chang2chang2chi1zhong1can1ma-81d3ab",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     },
+     {
+      "i": 1,
+      "heard": 1
+     },
+     {
+      "i": 3,
+      "heard": 4
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "你喜欢说汉语吗？": {
+  "key": "ni3xi3huanshuo1han4yu3ma-3cdd80",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "你下午几点回家？": {
+  "key": "ni3xia4wu3ji3dian3hui2jia1-299773",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 6,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "哦！那天我请你吃饭，怎么样？": {
+  "key": "o4na4tian1wo3qing3ni3chi1fan4zen3meyang4-315ca1",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     },
+     {
+      "i": 3,
+      "heard": 1
+     },
+     {
+      "i": 4,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "哦！我的奶奶也是中国人。": {
+  "key": "o4wo3denai3naiye3shi4zhong1guo2ren2-8523ba",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 6,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "排球": {
+  "key": "pai2qiu2-655d72",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "请问": {
+  "key": "qing3wen4-c0aaf7",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 2
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "请问，你是学生吗？": {
+  "key": "qing3wen4ni3shi4xue2sheng1ma-63c328",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 3,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "请问，这家商店几点开门，几点关门？": {
+  "key": "qing3wen4zhe4jia1shang1dian4ji3dian3kai1-c099de",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 10,
+      "heard": 4
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 2
+     },
+     {
+      "i": 1,
+      "heard": 3
+     },
+     {
+      "i": 8,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "然后": {
+  "key": "ran2hou4-f9c776",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "日本": {
+  "key": "ri4ben3-44da6b",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "生日快乐": {
+  "key": "sheng1ri4kuai4le4-1404df",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "时间": {
+  "key": "shi2jian1-89b4aa",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "是的": {
+  "key": "shi4de-43de9e",
+  "voices": {
+   "SSB0011": {
+    "kind": "unscored",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": null
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "睡觉": {
+  "key": "shui4jiao4-638026",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "他旁边站着的是你的姐姐吗？": {
+  "key": "ta1pang2bian1zhan4zhedeshi4ni3dejie3jiem-de6458",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 6,
+      "heard": null
+     },
+     {
+      "i": 7,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "他是我的弟弟张强，来自中国香港。": {
+  "key": "ta1shi4wo3dedi4dizhang1qiang2lai2zi4zhon-13fb4a",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 7,
+      "heard": 4
+     },
+     {
+      "i": 9,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 7,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "他是一半中国人，一半英国人。": {
+  "key": "ta1shi4yi1ban4zhong1guo2ren2yi1ban4ying1-cc3bc2",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 7,
+      "heard": 4
+     },
+     {
+      "i": 8,
+      "heard": 2
+     },
+     {
+      "i": 10,
+      "heard": 3
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 5,
+      "heard": 3
+     },
+     {
+      "i": 10,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "他在哪儿出生？喜欢北京还是伦敦？": {
+  "key": "ta1zai4na3chu1sheng1xi3huanbei3jing1hai2-e0dcca",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     },
+     {
+      "i": 9,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "他在英国伦敦出生，但是喜欢中国。": {
+  "key": "ta1zai4ying1guo2lun2dun1chu1sheng1dan4sh-3d41fb",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     },
+     {
+      "i": 3,
+      "heard": 4
+     },
+     {
+      "i": 8,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 13,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "太好了，谢谢你。你喜欢做饭吗？": {
+  "key": "tai4hao3lexie4xieni3ni3xi3huan1zuo4fan4m-db5928",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 6,
+      "heard": 4
+     },
+     {
+      "i": 9,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 6,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "踢足球": {
+  "key": "ti1zu2qiu2-d294ca",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "体育中心": {
+  "key": "ti3yu4zhong1xin1-c87aa9",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 2
+     },
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "听写": {
+  "key": "ting1xie3-3dcf3e",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 2
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "图书馆": {
+  "key": "tu2shu1guan3-21347f",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "王梅，星期四是我的生日。": {
+  "key": "wang2mei2xing1qi1si4shi4wo3desheng1ri4-81c006",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "问题": {
+  "key": "wen4ti2-2fb49e",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我爸爸是医生，妈妈是老师。": {
+  "key": "wo3ba4bashi4yi1sheng1ma1mashi4lao3shi1-c21e52",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 3,
+      "heard": 1
+     },
+     {
+      "i": 6,
+      "heard": 4
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     },
+     {
+      "i": 3,
+      "heard": 1
+     },
+     {
+      "i": 5,
+      "heard": null
+     },
+     {
+      "i": 6,
+      "heard": null
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "我不喝咖啡，这是中国茶。": {
+  "key": "wo3bu4he1ka1fei1zhe4shi4zhong1guo2cha2-f91b48",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     },
+     {
+      "i": 5,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 9,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我不是美国人，我是中国人。": {
+  "key": "wo3bu4shi4mei3guo2ren2wo3shi4zhong1guo2r-1812f0",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 5,
+      "heard": 3
+     },
+     {
+      "i": 10,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我不喜欢，我们去饭店吃。": {
+  "key": "wo3bu4xi3huan1wo3menqu4fan4dian4chi1-5db98a",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "我吃了一份炒饭，喝了一碗热汤。你呢？": {
+  "key": "wo3chi1leyi1fen4chao3fan4he1leyi1wan3re4-36d833",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 4
+     },
+     {
+      "i": 11,
+      "heard": null
+     },
+     {
+      "i": 12,
+      "heard": null
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我吃了一份饺子，喝了一杯冰奶茶和一杯果汁。": {
+  "key": "wo3chi1leyi1fen4jiao3zihe1leyi1bei1bing1-585b8c",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 3,
+      "heard": 1
+     },
+     {
+      "i": 15,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 3,
+      "heard": 1
+     },
+     {
+      "i": 9,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "我的爱好是跳舞、打球和游泳。你呢？": {
+  "key": "wo3deai4hao4shi4tiao4wu3da3qiu2he2you2yo-fead3f",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 9,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我的生日是九月二十号。": {
+  "key": "wo3desheng1ri4shi4jiu3yue4er4shi2hao4-db1584",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 6,
+      "heard": 1
+     },
+     {
+      "i": 9,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我二零一零年出生。": {
+  "key": "wo3er4ling2yi1ling2nian2chu1sheng1-7da2ce",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 4,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我非常喜欢吃中餐的饺子，很好吃。": {
+  "key": "wo3fei1chang2xi3huanchi1zhong1can1dejiao-c4fe0e",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我给你介绍一下，这是凯文，他来自英国。": {
+  "key": "wo3gei3ni3jie4shao4yi1xia4zhe4shi4kai3we-4cde87",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 12,
+      "heard": 4
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     },
+     {
+      "i": 1,
+      "heard": 1
+     },
+     {
+      "i": 2,
+      "heard": 4
+     },
+     {
+      "i": 6,
+      "heard": 3
+     },
+     {
+      "i": 10,
+      "heard": 4
+     },
+     {
+      "i": 11,
+      "heard": 2
+     },
+     {
+      "i": 15,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我和朋友一起上网玩儿游戏。": {
+  "key": "wo3he2peng2youyi1qi3shang4wang3wan2you2x-9163f1",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     },
+     {
+      "i": 10,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我会写一点汉字。": {
+  "key": "wo3hui4xie3yi1dian3han4zi4-7d6122",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 3,
+      "heard": 3
+     },
+     {
+      "i": 5,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我家有五口人：爸爸、妈妈、哥哥、姐姐。": {
+  "key": "wo3jia1you3wu3kou3ren2ba4bama1mage1gejie-c6c780",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 6,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我叫李华。你知道他是谁吗？": {
+  "key": "wo3jiao4li3hua2ni3zhi1dao4ta1shi4shei2ma-4b0ea7",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 8,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我买了一份羊肉饺子，饺子有点儿咸。": {
+  "key": "wo3mai3leyi1fen4yang2rou4jiao3zijiao3ziy-cec712",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 4
+     },
+     {
+      "i": 3,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 4
+     },
+     {
+      "i": 3,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "我没有弟弟和妹妹。": {
+  "key": "wo3mei2you3di4dihe2mei4mei-2a6a27",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 6,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我认识她。我们一起上数学课。": {
+  "key": "wo3ren4shita1wo3menyi1qi3shang4shu4xue2k-5d09d0",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 10,
+      "heard": 4
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 6,
+      "heard": 1
+     },
+     {
+      "i": 10,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我是美国人，但我爸爸是德国人。": {
+  "key": "wo3shi4mei3guo2ren2dan4wo3ba4bashi4de2gu-4fb594",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     },
+     {
+      "i": 2,
+      "heard": 4
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 3,
+      "heard": 3
+     },
+     {
+      "i": 4,
+      "heard": null
+     },
+     {
+      "i": 5,
+      "heard": null
+     },
+     {
+      "i": 6,
+      "heard": 4
+     },
+     {
+      "i": 7,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我是美国人。你呢？": {
+  "key": "wo3shi4mei3guo2ren2ni3ne-81fe30",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 2
+     },
+     {
+      "i": 1,
+      "heard": 2
+     },
+     {
+      "i": 3,
+      "heard": null
+     },
+     {
+      "i": 4,
+      "heard": null
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我是学生。你呢？": {
+  "key": "wo3shi4xue2sheng1ni3ne-39af65",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我喜欢打篮球，每天都去打球。": {
+  "key": "wo3xi3huan1da3lan2qiu2mei3tian1dou1qu4da-982a4d",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "我喜欢看书和看电影。": {
+  "key": "wo3xi3huan1kan4shu1he2kan4dian4ying3-8dba3b",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     },
+     {
+      "i": 8,
+      "heard": 2
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "我喜欢去健身房运动。你呢？": {
+  "key": "wo3xi3huan1qu4jian4shen1fang2yun4dong4ni-429a5d",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     },
+     {
+      "i": 6,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     },
+     {
+      "i": 8,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "我喜欢游泳。你呢？": {
+  "key": "wo3xi3huan1you2yong3ni3ne-97a47e",
+  "voices": {
+   "SSB1365": {
+    "kind": "unscored",
+    "syllables": [
+     {
+      "i": 4,
+      "heard": null
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我喜欢说汉语。你呢？": {
+  "key": "wo3xi3huanshuo1han4yu3ni3ne-3ce4b9",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "unscored",
+    "syllables": [
+     {
+      "i": 5,
+      "heard": null
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我下午三点半回家，然后看书。": {
+  "key": "wo3xia4wu3san1dian3ban4hui2jia1ran2hou4k-9895df",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": 1
+     },
+     {
+      "i": 7,
+      "heard": null
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我想去图书馆，有什么事儿吗？": {
+  "key": "wo3xiang3qu4tu2shu1guan3you3shen2meshi4m-9b9aeb",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 7,
+      "heard": 3
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 4
+     },
+     {
+      "i": 4,
+      "heard": null
+     },
+     {
+      "i": 5,
+      "heard": null
+     },
+     {
+      "i": 6,
+      "heard": null
+     },
+     {
+      "i": 7,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "我想想看。他今年五十三岁了。": {
+  "key": "wo3xiang3xiang3kan4ta1jin1nian2wu3shi2sa-9446e9",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 6,
+      "heard": 4
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 3
+     },
+     {
+      "i": 3,
+      "heard": null
+     },
+     {
+      "i": 4,
+      "heard": null
+     },
+     {
+      "i": 5,
+      "heard": null
+     },
+     {
+      "i": 6,
+      "heard": 4
+     },
+     {
+      "i": 7,
+      "heard": 4
+     },
+     {
+      "i": 8,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "我姓张，我叫张明。你叫什么名字？": {
+  "key": "wo3xing4zhang1wo3jiao4zhang1ming2ni3jiao-c199f6",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     },
+     {
+      "i": 1,
+      "heard": 1
+     },
+     {
+      "i": 6,
+      "heard": 4
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 9,
+      "heard": 1
+     },
+     {
+      "i": 12,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我也很高兴": {
+  "key": "wo3ye3hen3gao1xing4-d7b2d6",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     },
+     {
+      "i": 4,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我也很高兴认识你。": {
+  "key": "wo3ye3hen3gao1xing4ren4shi2ni3-d9354d",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     },
+     {
+      "i": 3,
+      "heard": 2
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "我也会说一点儿德语。": {
+  "key": "wo3ye3hui4shuo1yi1dian3de2yu3-1a158f",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 4
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 4,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我也是，我们明天去打球吧！": {
+  "key": "wo3ye3shi4wo3menming2tian1qu4da3qiu2ba-dead3f",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 3,
+      "heard": 2
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我也是学生。她呢？": {
+  "key": "wo3ye3shi4xue2sheng1ta1ne-5aac69",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我有历史、音乐、英语和体育课。": {
+  "key": "wo3you3li4shi3yin1yue4ying1yu3he2ti3yu4k-33091a",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 4
+     },
+     {
+      "i": 10,
+      "heard": 2
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我有时候吃中餐，有时候吃西餐。": {
+  "key": "wo3you3shi2houchi1zhong1can1you3shi2houc-08f672",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     },
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我住在学校附近。": {
+  "key": "wo3zhu4zai4xue2xiao4fu4jin4-73405b",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "我最喜欢上网玩儿游戏和听音乐。": {
+  "key": "wo3zui4xi3huanshang4wang3wan2you2xi4he2t-ecaf42",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": 4
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 12,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "西班牙": {
+  "key": "xi1ban1ya2-b332b9",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "现在早上九点半，你今天做什么？": {
+  "key": "xian4zai4zao3shangjiu3dian3ban4ni3jin1ti-79c6a7",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 11,
+      "heard": 4
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     },
+     {
+      "i": 2,
+      "heard": 2
+     },
+     {
+      "i": 4,
+      "heard": 4
+     },
+     {
+      "i": 7,
+      "heard": null
+     },
+     {
+      "i": 8,
+      "heard": 2
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "小李，你是美国人吗？": {
+  "key": "xiao3li3ni3shi4mei3guo2ren2ma-749ac8",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": null
+     },
+     {
+      "i": 4,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "兄弟姐妹": {
+  "key": "xiong1di4jie3mei4-e67690",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 3,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "一下": {
+  "key": "yi1xia4-a682cf",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "英国": {
+  "key": "ying1guo2-ec90e8",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "游泳": {
+  "key": "you2yong3-b66f44",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 2
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "早上八点开门，晚上十点半关门。": {
+  "key": "zao3shang4ba1dian3kai1men2wan3shang4shi2-65a637",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 11,
+      "heard": 3
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 9,
+      "heard": 1
+     },
+     {
+      "i": 12,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "炸鸡": {
+  "key": "zha2ji1-8bcda6",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "这本书不是我的，那本书是我的。": {
+  "key": "zhe4ben3shu1bu4shi4wo3dena4ben3shu1shi4w-11e7a0",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     },
+     {
+      "i": 4,
+      "heard": null
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     },
+     {
+      "i": 3,
+      "heard": 4
+     },
+     {
+      "i": 7,
+      "heard": null
+     },
+     {
+      "i": 8,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "这么说，我来的正是时候。": {
+  "key": "zhe4meshuo1wo3lai2dezheng4shi4shi2hou4-de5da8",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 6,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 8,
+      "heard": 3
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "这是咖啡还是中国茶呢？": {
+  "key": "zhe4shi4ka1fei1hai2shi4zhong1guo2cha2ne-1b0205",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "这是你的爸爸吗？他多大年纪了？": {
+  "key": "zhe4shi4ni3deba4bamata1duo1da4nian2jile-eaf815",
+  "voices": {
+   "SSB0011": {
+    "kind": "unscored",
+    "syllables": [
+     {
+      "i": 7,
+      "heard": null
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 2,
+      "heard": 1
+     },
+     {
+      "i": 7,
+      "heard": null
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "这周末，我们一起去动物园玩吧。": {
+  "key": "zhe4zhou1mo4wo3menyi1qi3qu4dong4wu4yuan2-b777b6",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 6,
+      "heard": 1
+     },
+     {
+      "i": 7,
+      "heard": 1
+     },
+     {
+      "i": 11,
+      "heard": 3
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "只有秋天这样，夏天太热，冬天又太冷。": {
+  "key": "zhi3you3qiu1tian1zhe4yang4xia4tian1tai4r-75379f",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     },
+     {
+      "i": 9,
+      "heard": 3
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 4
+     },
+     {
+      "i": 1,
+      "heard": 1
+     },
+     {
+      "i": 3,
+      "heard": 4
+     },
+     {
+      "i": 5,
+      "heard": null
+     },
+     {
+      "i": 10,
+      "heard": null
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "中国老师": {
+  "key": "zhong1guo2lao3shi1-fab081",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 4
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "中国人": {
+  "key": "zhong1guo2ren2-bf72e0",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 4
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "中文课不太难，可是作业有点儿多。": {
+  "key": "zhong1wen2ke4bu4tai4nan2ke3shi4zuo4ye4yo-c75858",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     },
+     {
+      "i": 8,
+      "heard": 1
+     },
+     {
+      "i": 12,
+      "heard": 2
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 4
+     },
+     {
+      "i": 8,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "中文课难不难？": {
+  "key": "zhong1wen2ke4nan2bu4nan2-6887ff",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   },
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": true
+ },
+ "中学生": {
+  "key": "zhong1xue2sheng1-c292a9",
+  "voices": {
+   "SSB0011": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 1,
+      "heard": 4
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ },
+ "做运动": {
+  "key": "zuo4yun4dong4-55b037",
+  "voices": {
+   "SSB1365": {
+    "kind": "tone",
+    "syllables": [
+     {
+      "i": 0,
+      "heard": 1
+     }
+    ]
+   }
+  },
+  "allVoices": false
+ }
+}

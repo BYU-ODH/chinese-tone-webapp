@@ -98,6 +98,27 @@ A polyphone such as 了, 得 or 还, or a neutral tone, can come out differently
 from the curriculum. `git status docs/native-audio` lists the new files, and
 the file names start with the toned pinyin.
 
+To find the clips most worth listening to first, run the pitch scorer over
+them:
+
+```bash
+node scripts/flag-native-audio.mjs
+```
+
+It scores each clip the way it would score a learner. It flags syllables
+whose pitch sits in another tone's band, and clips it can't measure. Flags
+where both voices hear the same wrong tone come first, because those usually
+mean the model misread the text. Treat the flags as a listening order, not a
+verdict. The scorer flags about 15% of syllables in real native speech and
+about 8% in these clips. It also misses wrong readings that keep the right
+tones. The script writes `docs/native-audio/flags.json`; commit it with the
+clips.
+
+`docs/native-audio/index.html` lists every clip next to the pinyin a learner
+should say. A reviewer such as a native-speaker colleague can flag problems
+there and copy a report. The page is built in the browser from `clips.json`
+and the phrase modules, so it is always current and never needs regenerating.
+
 To redo a bad clip, run:
 
 ```bash
