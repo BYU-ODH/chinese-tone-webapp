@@ -1,11 +1,13 @@
 """The practice run itself, its completion screen, and the summary."""
 
 import json
+from functools import lru_cache
 
 from django.conf import settings
 from django.db import IntegrityError
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.templatetags.static import static
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -84,16 +86,47 @@ def start_session(request, slug):
     return redirect("practice_run", session_id=session.id)
 
 
+@lru_cache(maxsize=1)
+def _native_clips():
+    """
+    docs/native-audio/clips.json, written by scripts/tts/build_native_audio.py
+    and read by the public demos too (single-word/native-audio.js). The clips
+    are served from docs/ as static files like the rest of the engine, so
+    there is nothing to copy into media/. Read once per process: it only
+    changes with a deploy.
+    """
+    path = settings.REPO_ROOT / "docs" / "native-audio" / "clips.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {"voices": [], "clips": {}}
+
+
+def native_audio_for(item):
+    """
+    URL(s) for the "Play native voice" button, or None to hide it. A recording
+    uploaded in the admin wins; otherwise the generated clips for the item's
+    exact hanzi, one per voice, which the component plays in turn.
+    """
+    if item.reference_audio:
+        return item.reference_audio.url
+    manifest = _native_clips()
+    key = manifest["clips"].get(item.hanzi)
+    if not key:
+        return None
+    return [static(f"native-audio/{voice}/{key}.mp3") for voice in manifest["voices"]]
+
+
 def phrase_for(item, show_tone_marks=True):
     """
     The component's phrase for one item. Practice shows the tone mark; tests
     and reviews do not — stripped at the data layer, so scoring is unaffected.
-    A native recording, when the item has one, adds the "Play native voice"
-    button.
+    Native audio, when the item has any, adds the "Play native voice" button.
     """
     phrase = dict(item.phrase_json)
-    if item.reference_audio:
-        phrase["nativeAudio"] = item.reference_audio.url
+    native = native_audio_for(item)
+    if native:
+        phrase["nativeAudio"] = native
     if not show_tone_marks:
         phrase = phrase_without_tone_marks(phrase)
     return phrase

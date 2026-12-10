@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Native-voice clips — review</title>
+<!--
+  Review page for the "Play native voice" clips. Built at load time from
+  clips.json and the same phrase modules the apps use (the sources
+  scripts/tts/native-audio-items.mjs reads), so it lists exactly what ships
+  and needs no regeneration when the clips are rebuilt. Each clip appears
+  once, under the first list that uses it.
+
+  flags.json (scripts/flag-native-audio.mjs) adds the pitch scorer's
+  suspicions. They are shown as "listen closely" hints, never as verdicts:
+  the scorer flags real native speech more often than these clips.
+-->
+<style>
+  body { font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+         margin: 0 auto; max-width: 64rem; padding: 1rem 1.25rem 4rem; color: #1f2937; }
+  h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+  .intro { line-height: 1.5; max-width: 46rem; }
+  .bar { position: sticky; top: 0; background: #fff; padding: 0.6rem 0; border-bottom: 1px solid #e5e7eb;
+         display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; z-index: 1; }
+  .bar button { font: inherit; padding: 0.35rem 0.8rem; border: 1px solid #1f2937; border-radius: 999px;
+                background: #fff; cursor: pointer; }
+  .bar #status { color: #4b5563; }
+  h2 { font-size: 1.1rem; margin: 2rem 0 0.5rem; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+  th { font-weight: 600; font-size: 0.85rem; color: #4b5563; }
+  .hanzi { font-size: 1.35rem; }
+  .pinyin { font-size: 1.05rem; }
+  .gloss { color: #6b7280; font-size: 0.85rem; }
+  .voice { white-space: nowrap; }
+  .voice audio { height: 2rem; width: 11rem; vertical-align: middle; }
+  .voice a { font-size: 0.8rem; margin-left: 0.25rem; }
+  .voice label { display: block; font-size: 0.8rem; color: #4b5563; }
+  td input[type=text] { font: inherit; font-size: 0.85rem; width: 12rem; }
+  tr.flagged { background: #fafafa; }
+  tr.flagged .hanzi { text-decoration: underline wavy #9ca3af; }
+  .hide-ok tbody tr:not(.flagged) { display: none; }
+  .scorer { font-size: 0.75rem; color: #4b5563; margin-top: 0.15rem; }
+  .scorer.both { font-weight: 600; color: #1f2937; }
+  .only-scorer tbody tr:not(.suspect) { display: none; }
+  .only-scorer h2:has(+ table tbody:not(:has(tr.suspect))),
+  .only-scorer table:not(:has(tr.suspect)) { display: none; }
+</style>
+</head>
+<body>
+
+<h1>Native-voice clips: review</h1>
+<p class="intro">
+  The apps' <strong>Play native voice</strong> button plays these clips. They
+  are synthetic: a text-to-speech model imitating two native Mandarin
+  speakers, one female and one male. Please listen to each clip and check it
+  against the pinyin beside it. That pinyin is what learners are told to say,
+  with tone changes such as 你好 → <em>ní hǎo</em> already applied.
+</p>
+<p class="intro">
+  If a clip has a wrong tone, a wrong reading or a mispronunciation, or just
+  sounds unnatural, tick <em>problem</em> under that voice and add a short
+  note. Your marks are saved in this browser, so you can stop and come back
+  later. When you're done, press <strong>Copy report</strong> and paste the
+  result into an email.
+</p>
+<p class="intro">
+  A line starting <em>⚑ scorer</em> means our pitch-tracking software
+  suspects a tone there; for example <em>⚑ scorer: hǎo → tone 2?</em>. Please
+  listen to those clips especially carefully. The software is often wrong, so
+  only mark a problem if you hear one. Bold means it suspected the same thing
+  in both voices, which is more likely to be a real misreading.
+</p>
+
+<div class="bar">
+  <button id="copy" type="button">Copy report</button>
+  <label><input type="checkbox" id="only-flagged"> Show only my flags</label>
+  <label><input type="checkbox" id="only-scorer"> Show only ⚑ scorer</label>
+  <span id="status">Loading…</span>
+</div>
+
+<div id="lists"></div>
+
+<script type="module">
+  import { PHRASES } from '../multi-syllable/phrases.js';
+  import { CURRICULA } from '../multi-syllable/curricula/index.js';
+  import { WORDS } from '../single-word/words.js';
+
+  const VOICE_LABEL = { SSB0011: 'Female', SSB1365: 'Male' };
+  const STORE = 'native-audio-review';
+  const marks = JSON.parse(localStorage.getItem(STORE) || '{}');   // hanzi → { voice: true, note }
+  const save = () => localStorage.setItem(STORE, JSON.stringify(marks));
+
+  const { voices, clips } = await (await fetch('./clips.json')).json();
+  // Optional: without flags.json the page still works, just without hints.
+  // An entry for an older clip (key changed since) is ignored.
+  const flagFile = await fetch('./flags.json').then(r => (r.ok ? r.json() : {})).catch(() => ({}));
+  const scorerFlag = hanzi => (flagFile[hanzi] && flagFile[hanzi].key === clips[hanzi] ? flagFile[hanzi] : null);
+
+  // What the learner is told to say: the surface (post-sandhi) pinyin.
+  const said = p => p.syllables.map(s => s.surfacePinyin || s.pinyin);
+  const fromPhrase = p => ({ hanzi: p.hanzi, syllables: said(p), pinyin: said(p).join(' '), gloss: p.gloss });
+  const lists = [{ label: 'Built-in phrases', items: PHRASES.map(fromPhrase) }];
+  for (const c of CURRICULA) {
+    const { PHRASES: list } = await import(new URL(c.file, new URL('../multi-syllable/curricula/', import.meta.url)));
+    lists.push({ label: c.label, items: list.map(fromPhrase) });
+  }
+  lists.push({ label: 'Single-word demo', items: WORDS.map(w => ({ hanzi: w.hanzi, syllables: [w.pinyin], pinyin: w.pinyin, gloss: w.gloss })) });
+
+  /** One voice's scorer hint for a row, or ''. */
+  function hint (it, flag, both) {
+    if (!flag) return '';
+    const parts = flag.syllables.length
+      ? flag.syllables.map(s => `${esc(it.syllables[s.i])} → ${s.heard ? `tone ${s.heard}?` : 'unclear'}`).join(', ')
+      : 'could not measure';
+    return `<div class="scorer${both ? ' both' : ''}">⚑ scorer: ${parts}</div>`;
+  }
+
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const seen = new Set();
+  const rows = [];   // every reviewable item, in page order, for the report
+  let html = '';
+  for (const list of lists) {
+    const items = list.items.filter(it => clips[it.hanzi] && !seen.has(it.hanzi));
+    items.forEach(it => { seen.add(it.hanzi); rows.push(it); });
+    if (!items.length) continue;
+    html += `<h2>${esc(list.label)} <span class="gloss">(${items.length})</span></h2><table><thead><tr>
+      <th>Text</th><th>Should sound like</th>${voices.map(v => `<th>${esc(VOICE_LABEL[v] || v)}</th>`).join('')}<th>Note</th>
+      </tr></thead><tbody>`;
+    for (const it of items) {
+      const m = marks[it.hanzi] || {};
+      const sf = scorerFlag(it.hanzi);
+      const cls = [voices.some(v => m[v]) && 'flagged', sf && 'suspect'].filter(Boolean).join(' ');
+      html += `<tr data-hanzi="${esc(it.hanzi)}"${cls ? ` class="${cls}"` : ''}>
+        <td><span class="hanzi">${esc(it.hanzi)}</span></td>
+        <td><span class="pinyin">${esc(it.pinyin)}</span><br><span class="gloss">${esc(it.gloss)}</span></td>
+        ${voices.map(v => {
+          const url = `./${v}/${clips[it.hanzi]}.mp3`;
+          return `<td class="voice"><audio controls preload="none" src="${url}"></audio><a href="${url}" target="_blank">file</a>
+            ${hint(it, sf && sf.voices[v], sf && sf.allVoices)}
+            <label><input type="checkbox" data-voice="${v}"${m[v] ? ' checked' : ''}> problem</label></td>`;
+        }).join('')}
+        <td><input type="text" placeholder="e.g. 3rd tone sounds 2nd" value="${esc(m.note)}"></td>
+      </tr>`;
+    }
+    html += '</tbody></table>';
+  }
+  const root = document.getElementById('lists');
+  root.innerHTML = html;
+
+  const status = document.getElementById('status');
+  const flaggedCount = () => rows.filter(it => voices.some(v => marks[it.hanzi]?.[v])).length;
+  const suspects = rows.filter(it => scorerFlag(it.hanzi)).length;
+  const showStatus = () => {
+    status.textContent = `${rows.length} texts, ${rows.length * voices.length} clips; ⚑ scorer on ${suspects}; you flagged ${flaggedCount()}`;
+  };
+  showStatus();
+
+  root.addEventListener('change', e => {
+    const tr = e.target.closest('tr[data-hanzi]');
+    if (!tr) return;
+    const m = (marks[tr.dataset.hanzi] ||= {});
+    if (e.target.dataset.voice) m[e.target.dataset.voice] = e.target.checked;
+    else m.note = e.target.value.trim();
+    if (!voices.some(v => m[v]) && !m.note) delete marks[tr.dataset.hanzi];
+    tr.classList.toggle('flagged', voices.some(v => m[v]));
+    save();
+    showStatus();
+  });
+
+  // One clip at a time: starting a clip stops whichever was playing.
+  root.addEventListener('play', e => {
+    for (const a of root.querySelectorAll('audio')) if (a !== e.target) a.pause();
+  }, true);
+
+  document.getElementById('only-flagged').addEventListener('change', e => {
+    root.classList.toggle('hide-ok', e.target.checked);
+  });
+  document.getElementById('only-scorer').addEventListener('change', e => {
+    root.classList.toggle('only-scorer', e.target.checked);
+  });
+
+  document.getElementById('copy').addEventListener('click', async () => {
+    const lines = rows.filter(it => marks[it.hanzi]).map(it => {
+      const m = marks[it.hanzi];
+      const which = voices.filter(v => m[v]).map(v => VOICE_LABEL[v] || v).join(' + ') || 'note only';
+      return `${it.hanzi} (${it.pinyin}) [${clips[it.hanzi]}] ${which}${m.note ? ': ' + m.note : ''}`;
+    });
+    const text = lines.length
+      ? `Native-voice review: ${lines.length} of ${rows.length} texts flagged\n\n${lines.join('\n')}`
+      : `Native-voice review: all ${rows.length} texts sound right.`;
+    await navigator.clipboard.writeText(text);
+    status.textContent = 'Report copied to the clipboard.';
+    setTimeout(showStatus, 2500);
+  });
+</script>
+</body>
+</html>
