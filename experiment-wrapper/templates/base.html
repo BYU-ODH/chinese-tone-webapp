@@ -48,9 +48,22 @@
 
   <div class="appbar__account-wrap">
     {% if user.is_authenticated %}
-      <a href="{% url 'history' %}" title="Your account">
-        <img class="appbar__account" src="{% static 'img/account-circle.svg' %}" alt="Your account">
-      </a>
+      <details class="navmenu navmenu--account">
+        <summary title="Your account">
+          <img class="appbar__account" src="{% static 'img/account-circle.svg' %}" alt="Your account">
+        </summary>
+        <ul class="navmenu__list">
+          <li class="navmenu__label">Signed in as {{ user.get_username }}</li>
+          <li><a href="{% url 'history' %}">Stats</a></li>
+          {# LogoutView only accepts POST, so this is a form rather than a link. #}
+          <li class="navmenu__sep">
+            <form method="post" action="{% url 'logout' %}">
+              {% csrf_token %}
+              <button class="navmenu__item" type="submit">Log out</button>
+            </form>
+          </li>
+        </ul>
+      </details>
     {% else %}
       <a href="{% url 'login' %}">
         <img class="appbar__account" src="{% static 'img/account-circle.svg' %}" alt="Log in">

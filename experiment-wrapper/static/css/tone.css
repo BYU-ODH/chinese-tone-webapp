@@ -116,8 +116,12 @@ a { color: inherit; }
   font-size: 18px;
   font-weight: 400;
 }
-.navmenu__list a, .navmenu__locked { display: block; padding: 10px 20px; white-space: nowrap; }
-.navmenu__list a:hover { background: var(--grey-100); text-decoration: none; }
+.navmenu__list a, .navmenu__locked, .navmenu__label, .navmenu__item { display: block; padding: 10px 20px; white-space: nowrap; text-decoration: none; }
+.navmenu__list a:hover, .navmenu__item:hover { background: var(--grey-100); text-decoration: none; }
+.navmenu__item { width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.navmenu__label { color: var(--grey-500); }
+/* The account icon sits at the right edge, so its menu opens leftward. */
+.navmenu--account .navmenu__list { left: auto; right: 0; transform: none; min-width: 220px; }
 .navmenu__locked { color: var(--grey-500); cursor: not-allowed; }
 .navmenu__sep { border-top: 1px solid var(--grey-300); margin-top: 8px; padding-top: 8px; }
 
