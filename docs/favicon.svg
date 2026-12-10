@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="130 40 1680 1680">
+  <!-- Traced from experiment-wrapper/static/img/torii.png and cropped to the
+       gate so it fills the tab icon. experiment-wrapper symlinks to this file. -->
+  <rect x="280" y="1047" width="215" height="73" fill="#9e2900"/>
+  <rect x="1446" y="1047" width="216" height="73" fill="#9e2900"/>
+  <rect x="306" y="1023" width="51" height="445" fill="#cc3300"/>
+  <rect x="357" y="1023" width="37" height="445" fill="#b32d00"/>
+  <rect x="1547" y="1023" width="37" height="445" fill="#b32d00"/>
+  <rect x="1584" y="1023" width="51" height="445" fill="#cc3300"/>
+  <rect x="407" y="796" width="1127" height="139" fill="#9e2900"/>
+  <rect x="495" y="637" width="102" height="596" fill="#cc3300"/>
+  <rect x="597" y="637" width="65" height="596" fill="#b32d00"/>
+  <rect x="1279" y="637" width="102" height="596" fill="#cc3300"/>
+  <rect x="1381" y="637" width="65" height="596" fill="#b32d00"/>
+  <rect x="472" y="1233" width="132" height="235" fill="#333"/>
+  <rect x="604" y="1233" width="80" height="235" fill="#1c1c1c"/>
+  <rect x="1256" y="1233" width="132" height="235" fill="#333"/>
+  <rect x="1388" y="1233" width="80" height="235" fill="#1c1c1c"/>
+  <path d="M316 436H1625L1569 637H372Z" fill="#cc3300"/>
+  <path d="M316 436H1625L1612 484H329Z" fill="#b32d00"/>
+  <path d="M888 436H1052V614A82 82 0 0 1 888 614Z" fill="#1c1c1c"/>
+  <path d="M154 291Q970 460 1787 291L1693 436H247Z" fill="#333"/>
+</svg>
